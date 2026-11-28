@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "skills": {
+    "architecture-drift": {
+      "source": "Software-Improvement-Group/agent-integrations",
+      "commit": "eff9bfb5a8c3da2432d24f128ef34d613aa87478",
+      "sourceType": "github",
+      "skillPath": "axis/skills/architecture-drift/SKILL.md",
+      "computedHash": "5c9bdef451aa98301eb4bc62015e9b411215eac5f68f8c3dffe225765388931e"
+    },
+    "autofix": {
+      "source": "Software-Improvement-Group/agent-integrations",
+      "commit": "eff9bfb5a8c3da2432d24f128ef34d613aa87478",
+      "sourceType": "github",
+      "skillPath": "axis/skills/autofix/SKILL.md",
+      "computedHash": "539e89a6be68a1a244b0462d597769fd8e27fff9785c04f2aa2bdf69d5e87976"
+    },
+    "change-feedback": {
+      "source": "Software-Improvement-Group/agent-integrations",
+      "commit": "eff9bfb5a8c3da2432d24f128ef34d613aa87478",
+      "sourceType": "github",
+      "skillPath": "axis/skills/change-feedback/SKILL.md",
+      "computedHash": "ff709f3b9feaefceb0b4d9f099827aeb7a98ebacb66bec8fbe9b2770027c7491"
+    },
+    "diagnose": {
+      "source": "Software-Improvement-Group/agent-integrations",
+      "commit": "eff9bfb5a8c3da2432d24f128ef34d613aa87478",
+      "sourceType": "github",
+      "skillPath": "axis/skills/diagnose/SKILL.md",
+      "computedHash": "a6be05c90a9915393f5222877203e628e89596ab133b58eacda8a68277b67830"
+    },
+    "explore-architecture": {
+      "source": "Software-Improvement-Group/agent-integrations",
+      "commit": "eff9bfb5a8c3da2432d24f128ef34d613aa87478",
+      "sourceType": "github",
+      "skillPath": "axis/skills/explore-architecture/SKILL.md",
+      "computedHash": "e69bc3b7f698a8c32c70b58cd7e3602c050744cba41aa900b43887c5494c4500"
+    },
+    "setup": {
+      "source": "Software-Improvement-Group/agent-integrations",
+      "commit": "eff9bfb5a8c3da2432d24f128ef34d613aa87478",
+      "sourceType": "github",
+      "skillPath": "axis/skills/setup/SKILL.md",
+      "computedHash": "90ff220bc023eac586eef3cb718b610b34650c73f5452e5d2a6d6abc937790c0"
+    },
+    "triage-findings": {
+      "source": "Software-Improvement-Group/agent-integrations",
+      "commit": "eff9bfb5a8c3da2432d24f128ef34d613aa87478",
+      "sourceType": "github",
+      "skillPath": "axis/skills/triage-findings/SKILL.md",
+      "computedHash": "d638d43e7c1198781a8781f1e6e482ac7679d953b0945013ca7905f9e93644e9"
+    }
+  }
+}
