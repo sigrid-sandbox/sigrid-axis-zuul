@@ -30,6 +30,7 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.util.ReferenceCountUtil;
+import io.netty.util.concurrent.Future;
 import jakarta.inject.Inject;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -203,7 +204,7 @@ public abstract class PushMessageSender extends SimpleChannelInboundHandler<Full
         });
     }
 
-    private HttpResponseStatus toPushStatus(ChannelFuture pushFuture) {
+    private HttpResponseStatus toPushStatus(Future<?> pushFuture) {
         if (pushFuture.isSuccess()) {
             logPushSuccess();
             return HttpResponseStatus.OK;
