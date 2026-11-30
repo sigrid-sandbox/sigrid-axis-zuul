@@ -78,63 +78,21 @@ public class ZuulFilterChainRunner<T extends ZuulMessage> extends BaseZuulFilter
 
             AtomicInteger runningFilterIdx = getRunningFilterIndex(inMesg);
             int limit = runningFilterIdx.get();
-            for (int i = 0; i < limit; i++) {
-                ZuulFilter<T, T> filter = filters[i];
-                if (!filter.processesContentChunks()) {
-                    continue;
-                }
-
-                filterName = filter.filterName();
-                if (!filter.isDisabled() && !shouldSkipFilter(inMesg, filter)) {
-                    ByteBufUtil.touch(chunk, "Filter runner processing chunk, filter: ", filterName);
-                    HttpContent newChunk = filter.processContentChunk(inMesg, chunk);
-                    if (newChunk == null) {
-                        // Filter wants to break the chain and stop propagating this chunk any further
-                        return;
-                    }
-                    // deallocate original chunk if necessary
-                    if ((newChunk != chunk) && (chunk.refCnt() > 0)) {
-                        ByteBufUtil.touch(chunk, "Filter runner processing newChunk, filter: ", filterName);
-                        chunk.release(chunk.refCnt());
-                    }
-                    chunk = newChunk;
-                }
+            ChunkFilterResult result = processChunkFilters(inMesg, chunk, limit);
+            filterName = result.filterName();
+            if (result.chunk() == null) {
+                return;
             }
 
+            chunk = result.chunk();
             if (limit >= filters.length) {
                 // Filter chain has run to end, pass down the channel pipeline
                 ByteBufUtil.touch(chunk, "Filter runner chain complete, message: ", inMesg);
                 invokeNextStage(inMesg, chunk);
-            } else {
-                ByteBufUtil.touch(chunk, "Filter runner buffering chunk, message: ", inMesg);
-                inMesg.bufferBodyContents(chunk);
-
-                boolean isAwaitingBody = isFilterAwaitingBody(inMesg.getContext());
-
-                // Record passport states for start and end of buffering bodies.
-                if (isAwaitingBody) {
-                    CurrentPassport passport = CurrentPassport.fromSessionContext(inMesg.getContext());
-                    if (inMesg.hasCompleteBody()) {
-                        if (inMesg instanceof HttpRequestMessage) {
-                            passport.addIfNotAlready(PassportState.FILTERS_INBOUND_BUF_END);
-                        } else if (inMesg instanceof HttpResponseMessage) {
-                            passport.addIfNotAlready(PassportState.FILTERS_OUTBOUND_BUF_END);
-                        }
-                    } else {
-                        if (inMesg instanceof HttpRequestMessage) {
-                            passport.addIfNotAlready(PassportState.FILTERS_INBOUND_BUF_START);
-                        } else if (inMesg instanceof HttpResponseMessage) {
-                            passport.addIfNotAlready(PassportState.FILTERS_OUTBOUND_BUF_START);
-                        }
-                    }
-                }
-
-                if (isAwaitingBody && inMesg.hasCompleteBody()) {
-                    // whole body has arrived, resume filter chain
-                    ByteBufUtil.touch(chunk, "Filter body complete, resume chain, ZuulMessage: ", inMesg);
-                    runFilters(inMesg, runningFilterIdx);
-                }
+                return;
             }
+
+            bufferChunkAndMaybeResume(inMesg, chunk, runningFilterIdx);
         } catch (Exception ex) {
             ReferenceCountUtil.safeRelease(chunk);
             handleException(inMesg, filterName, ex);
@@ -176,4 +134,99 @@ public class ZuulFilterChainRunner<T extends ZuulMessage> extends BaseZuulFilter
             handleException(inMesg, filterName, ex);
         }
     }
+
+    /**
+     * Runs the chunk through the chunk-processing filters. The returned chunk is null when the
+     * chain must stop, either because a filter swallowed the chunk or because a filter failed
+     * (the failure is already handled here, with the failing filter's name).
+     */
+    private ChunkFilterResult processChunkFilters(T inMesg, HttpContent chunk, int limit) {
+        String filterName = "-";
+        HttpContent currentChunk = chunk;
+
+        try {
+            for (int i = 0; i < limit; i++) {
+                ZuulFilter<T, T> filter = filters[i];
+                if (!filter.processesContentChunks()) {
+                    continue;
+                }
+
+                filterName = filter.filterName();
+                if (isSkipped(inMesg, filter)) {
+                    continue;
+                }
+
+                ByteBufUtil.touch(currentChunk, "Filter runner processing chunk, filter: ", filterName);
+                HttpContent newChunk = filter.processContentChunk(inMesg, currentChunk);
+                if (newChunk == null) {
+                    // Filter wants to break the chain and stop propagating this chunk any further
+                    return new ChunkFilterResult(filterName, null);
+                }
+                releaseChunkIfReplaced(currentChunk, newChunk, filterName);
+                currentChunk = newChunk;
+            }
+        } catch (Exception ex) {
+            ReferenceCountUtil.safeRelease(currentChunk);
+            handleException(inMesg, filterName, ex);
+            return new ChunkFilterResult(filterName, null);
+        }
+
+        return new ChunkFilterResult(filterName, currentChunk);
+    }
+
+    private boolean isSkipped(T inMesg, ZuulFilter<T, T> filter) {
+        return filter.isDisabled() || shouldSkipFilter(inMesg, filter);
+    }
+
+    private void releaseChunkIfReplaced(HttpContent chunk, HttpContent newChunk, String filterName) {
+        // deallocate original chunk if necessary
+        if ((newChunk != chunk) && (chunk.refCnt() > 0)) {
+            ByteBufUtil.touch(chunk, "Filter runner processing newChunk, filter: ", filterName);
+            chunk.release(chunk.refCnt());
+        }
+    }
+
+    private void bufferChunkAndMaybeResume(T inMesg, HttpContent chunk, AtomicInteger runningFilterIdx) {
+        ByteBufUtil.touch(chunk, "Filter runner buffering chunk, message: ", inMesg);
+        inMesg.bufferBodyContents(chunk);
+
+        if (!isFilterAwaitingBody(inMesg.getContext())) {
+            return;
+        }
+
+        addBufferingPassportState(inMesg);
+        if (inMesg.hasCompleteBody()) {
+            // whole body has arrived, resume filter chain
+            ByteBufUtil.touch(chunk, "Filter body complete, resume chain, ZuulMessage: ", inMesg);
+            runFilters(inMesg, runningFilterIdx);
+        }
+    }
+
+    private void addBufferingPassportState(T inMesg) {
+        CurrentPassport passport = CurrentPassport.fromSessionContext(inMesg.getContext());
+        if (inMesg.hasCompleteBody()) {
+            addBufferingEndState(inMesg, passport);
+            return;
+        }
+        addBufferingStartState(inMesg, passport);
+    }
+
+    private void addBufferingStartState(T inMesg, CurrentPassport passport) {
+        if (inMesg instanceof HttpRequestMessage) {
+            passport.addIfNotAlready(PassportState.FILTERS_INBOUND_BUF_START);
+        } else if (inMesg instanceof HttpResponseMessage) {
+            passport.addIfNotAlready(PassportState.FILTERS_OUTBOUND_BUF_START);
+        }
+    }
+
+    private void addBufferingEndState(T inMesg, CurrentPassport passport) {
+        if (inMesg instanceof HttpRequestMessage) {
+            passport.addIfNotAlready(PassportState.FILTERS_INBOUND_BUF_END);
+        } else if (inMesg instanceof HttpResponseMessage) {
+            passport.addIfNotAlready(PassportState.FILTERS_OUTBOUND_BUF_END);
+        }
+    }
+
+    /** Outcome of running a chunk through the filters; a null chunk means it must not travel any further. */
+    private record ChunkFilterResult(String filterName, HttpContent chunk) {}
 }
