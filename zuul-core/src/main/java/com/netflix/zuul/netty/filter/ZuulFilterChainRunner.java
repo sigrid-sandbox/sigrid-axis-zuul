@@ -78,9 +78,9 @@ public class ZuulFilterChainRunner<T extends ZuulMessage> extends BaseZuulFilter
 
             AtomicInteger runningFilterIdx = getRunningFilterIndex(inMesg);
             int limit = runningFilterIdx.get();
-            ChunkFilterResult<T> result = processChunkFilters(inMesg, chunk, limit);
+            ChunkFilterResult result = processChunkFilters(inMesg, chunk, limit);
             filterName = result.filterName();
-            if (!result.shouldContinue()) {
+            if (result.chunk() == null) {
                 return;
             }
 
@@ -135,32 +135,47 @@ public class ZuulFilterChainRunner<T extends ZuulMessage> extends BaseZuulFilter
         }
     }
 
-    private ChunkFilterResult<T> processChunkFilters(T inMesg, HttpContent chunk, int limit) {
+    /**
+     * Runs the chunk through the chunk-processing filters. The returned chunk is null when the
+     * chain must stop, either because a filter swallowed the chunk or because a filter failed
+     * (the failure is already handled here, with the failing filter's name).
+     */
+    private ChunkFilterResult processChunkFilters(T inMesg, HttpContent chunk, int limit) {
         String filterName = "-";
         HttpContent currentChunk = chunk;
 
-        for (int i = 0; i < limit; i++) {
-            ZuulFilter<T, T> filter = filters[i];
-            if (!filter.processesContentChunks()) {
-                continue;
-            }
+        try {
+            for (int i = 0; i < limit; i++) {
+                ZuulFilter<T, T> filter = filters[i];
+                if (!filter.processesContentChunks()) {
+                    continue;
+                }
 
-            filterName = filter.filterName();
-            if (filter.isDisabled() || shouldSkipFilter(inMesg, filter)) {
-                continue;
-            }
+                filterName = filter.filterName();
+                if (isSkipped(inMesg, filter)) {
+                    continue;
+                }
 
-            ByteBufUtil.touch(currentChunk, "Filter runner processing chunk, filter: ", filterName);
-            HttpContent newChunk = filter.processContentChunk(inMesg, currentChunk);
-            if (newChunk == null) {
-                // Filter wants to break the chain and stop propagating this chunk any further
-                return ChunkFilterResult.stop(filterName);
+                ByteBufUtil.touch(currentChunk, "Filter runner processing chunk, filter: ", filterName);
+                HttpContent newChunk = filter.processContentChunk(inMesg, currentChunk);
+                if (newChunk == null) {
+                    // Filter wants to break the chain and stop propagating this chunk any further
+                    return new ChunkFilterResult(filterName, null);
+                }
+                releaseChunkIfReplaced(currentChunk, newChunk, filterName);
+                currentChunk = newChunk;
             }
-            releaseChunkIfReplaced(currentChunk, newChunk, filterName);
-            currentChunk = newChunk;
+        } catch (Exception ex) {
+            ReferenceCountUtil.safeRelease(currentChunk);
+            handleException(inMesg, filterName, ex);
+            return new ChunkFilterResult(filterName, null);
         }
 
-        return ChunkFilterResult.continueWith(filterName, currentChunk);
+        return new ChunkFilterResult(filterName, currentChunk);
+    }
+
+    private boolean isSkipped(T inMesg, ZuulFilter<T, T> filter) {
+        return filter.isDisabled() || shouldSkipFilter(inMesg, filter);
     }
 
     private void releaseChunkIfReplaced(HttpContent chunk, HttpContent newChunk, String filterName) {
@@ -212,35 +227,6 @@ public class ZuulFilterChainRunner<T extends ZuulMessage> extends BaseZuulFilter
         }
     }
 
-    private static final class ChunkFilterResult<T extends ZuulMessage> {
-        private final String filterName;
-        private final HttpContent chunk;
-        private final boolean shouldContinue;
-
-        private ChunkFilterResult(String filterName, HttpContent chunk, boolean shouldContinue) {
-            this.filterName = filterName;
-            this.chunk = chunk;
-            this.shouldContinue = shouldContinue;
-        }
-
-        static <T extends ZuulMessage> ChunkFilterResult<T> continueWith(String filterName, HttpContent chunk) {
-            return new ChunkFilterResult<>(filterName, chunk, true);
-        }
-
-        static <T extends ZuulMessage> ChunkFilterResult<T> stop(String filterName) {
-            return new ChunkFilterResult<>(filterName, null, false);
-        }
-
-        String filterName() {
-            return filterName;
-        }
-
-        HttpContent chunk() {
-            return chunk;
-        }
-
-        boolean shouldContinue() {
-            return shouldContinue;
-        }
-    }
+    /** Outcome of running a chunk through the filters; a null chunk means it must not travel any further. */
+    private record ChunkFilterResult(String filterName, HttpContent chunk) {}
 }
