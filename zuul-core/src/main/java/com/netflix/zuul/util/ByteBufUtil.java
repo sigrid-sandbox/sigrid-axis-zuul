@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.netty.common;
+package com.netflix.zuul.util;
 
 import com.netflix.zuul.message.ZuulMessage;
 import io.netty.handler.codec.http.HttpResponse;

@@ -16,7 +16,6 @@
 
 package com.netflix.zuul.netty.filter;
 
-import com.netflix.netty.common.ByteBufUtil;
 import com.netflix.spectator.api.Registry;
 import com.netflix.zuul.FilterUsageNotifier;
 import com.netflix.zuul.filters.ZuulFilter;
@@ -25,6 +24,7 @@ import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.passport.CurrentPassport;
 import com.netflix.zuul.passport.PassportState;
+import com.netflix.zuul.util.ByteBufUtil;
 import io.netty.handler.codec.http.HttpContent;
 import io.netty.util.ReferenceCountUtil;
 import io.perfmark.PerfMark;
