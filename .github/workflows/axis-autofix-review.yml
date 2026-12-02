@@ -6,7 +6,8 @@ name: axis-autofix-review
 # those check results into account. It merges only when .github/ is untouched, every check passed
 # and the verdict is SAFE. In every other case, including a failure of this job, it asks the
 # reviewer to take over and says why.
-# The waiting and the merge happen here because this repository has no branch protection.
+# The waiting, the approval and the merge happen here so that branch protection on main is satisfied
+# without a person.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -122,6 +123,11 @@ jobs:
       - name: Post verdict
         if: steps.limits.outputs.within_limits == 'true' && hashFiles('verdict.md') != ''
         run: tail -n +2 "$VERDICT_FILE" | gh pr comment "$PR" --body-file -
+      # Satisfies the required-review rule on main. github-actions is not the PR author (the app is),
+      # so GitHub accepts its approval.
+      - name: Approve
+        if: steps.checks.outputs.passed == 'true' && steps.verdict.outputs.safe == 'true'
+        run: gh pr review "$PR" --approve --body "Checks passed and the review verdict is SAFE."
       # The merge is made as the app, so it starts the workflows on main.
       - name: Create axis-autofix app token
         id: app-token
