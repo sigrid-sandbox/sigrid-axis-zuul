@@ -75,74 +75,106 @@ public class PassportLoggingHandler extends ChannelInboundHandlerAdapter {
     }
 
     private void logPassport(Channel channel) {
-        // Collect attributes.
-        CurrentPassport passport = CurrentPassport.fromChannel(channel);
-        HttpRequestMessage request = ClientRequestReceiver.getRequestFromChannel(channel);
-        HttpResponseMessage response = ClientRequestReceiver.getResponseFromChannel(channel);
-        SessionContext ctx = request == null ? null : request.getContext();
+        PassportLogContext context = new PassportLogContext(channel);
+        logDebugPassport(context);
+        logInfoPassport(context);
+    }
 
-        String topLevelRequestId = getRequestId(channel, ctx);
-
-        // Do some debug logging of the Passport.
-        if (LOG.isDebugEnabled()) {
-            LOG.debug(
-                    "State after complete. , current-server-conns = {}, current-http-reqs = {}, status = {}, nfstatus"
-                            + " = {}, toplevelid = {}, req = {}, passport = {}",
-                    ConnCounter.from(channel).getCurrentActiveConns(),
-                    HttpMetricsChannelHandler.getInflightRequestCountFromChannel(channel),
-                    (response == null ? getRequestId(channel, ctx) : response.getStatus()),
-                    String.valueOf(StatusCategoryUtils.getStatusCategory(ctx)),
-                    topLevelRequestId,
-                    request.getInfoForLogging(),
-                    String.valueOf(passport));
+    private void logDebugPassport(PassportLogContext context) {
+        if (!LOG.isDebugEnabled()) {
+            return;
         }
 
-        // Some logging of session states if certain criteria match:
-        if (LOG.isInfoEnabled()) {
-            if (passport.wasProxyAttempt()) {
+        LOG.debug(
+                "State after complete. , current-server-conns = {}, current-http-reqs = {}, status = {}, nfstatus"
+                        + " = {}, toplevelid = {}, req = {}, passport = {}",
+                ConnCounter.from(context.channel).getCurrentActiveConns(),
+                HttpMetricsChannelHandler.getInflightRequestCountFromChannel(context.channel),
+                (context.response == null ? getRequestId(context.channel, context.ctx) : context.response.getStatus()),
+                String.valueOf(StatusCategoryUtils.getStatusCategory(context.ctx)),
+                context.topLevelRequestId,
+                context.request.getInfoForLogging(),
+                String.valueOf(context.passport));
+    }
 
-                if (passport.findStateBackwards(PassportState.OUT_RESP_LAST_CONTENT_SENDING) == null) {
-                    incompleteProxySessionCounter.increment();
-                    LOG.info(
-                            "Incorrect final state! toplevelid = {}, {}",
-                            topLevelRequestId,
-                            ChannelUtils.channelInfoForLogging(channel));
-                }
-            }
+    private void logInfoPassport(PassportLogContext context) {
+        if (!LOG.isInfoEnabled()) {
+            return;
+        }
 
-            if (!passport.wasProxyAttempt()) {
-                if (ctx != null && !isHealthcheckRequest(request)) {
-                    // Why did we fail to attempt to proxy this request?
-                    RequestAttempts attempts = RequestAttempts.getFromSessionContext(ctx);
-                    LOG.debug(
-                            "State after complete. , context-error = {}, current-http-reqs = {}, toplevelid = {}, req"
-                                    + " = {}, attempts = {}, passport = {}",
-                            String.valueOf(ctx.getError()),
-                            HttpMetricsChannelHandler.getInflightRequestCountFromChannel(channel),
-                            topLevelRequestId,
-                            request.getInfoForLogging(),
-                            String.valueOf(attempts),
-                            String.valueOf(passport));
-                }
-            }
+        if (context.passport.wasProxyAttempt()) {
+            logIncompleteProxySession(context);
+        } else {
+            logNoProxyAttempt(context);
+        }
 
-            StartAndEnd inReqToOutResp = passport.findFirstStartAndLastEndStates(
-                    PassportState.IN_REQ_HEADERS_RECEIVED, PassportState.OUT_REQ_LAST_CONTENT_SENT);
-            if (passport.calculateTimeBetween(inReqToOutResp) > WARN_REQ_PROCESSING_TIME_NS.get()) {
-                LOG.info(
-                        "Request processing took longer than threshold! toplevelid = {}, {}",
-                        topLevelRequestId,
-                        ChannelUtils.channelInfoForLogging(channel));
-            }
+        logSlowRequestProcessing(context);
+        logSlowResponseProcessing(context);
+    }
 
-            StartAndEnd inRespToOutResp = passport.findLastStartAndFirstEndStates(
-                    PassportState.IN_RESP_HEADERS_RECEIVED, PassportState.OUT_RESP_LAST_CONTENT_SENT);
-            if (passport.calculateTimeBetween(inRespToOutResp) > WARN_RESP_PROCESSING_TIME_NS.get()) {
-                LOG.info(
-                        "Response processing took longer than threshold! toplevelid = {}, {}",
-                        topLevelRequestId,
-                        ChannelUtils.channelInfoForLogging(channel));
-            }
+    private void logIncompleteProxySession(PassportLogContext context) {
+        if (context.passport.findStateBackwards(PassportState.OUT_RESP_LAST_CONTENT_SENDING) == null) {
+            incompleteProxySessionCounter.increment();
+            LOG.info(
+                    "Incorrect final state! toplevelid = {}, {}",
+                    context.topLevelRequestId,
+                    ChannelUtils.channelInfoForLogging(context.channel));
+        }
+    }
+
+    private void logNoProxyAttempt(PassportLogContext context) {
+        if (context.ctx != null && !isHealthcheckRequest(context.request)) {
+            // Why did we fail to attempt to proxy this request?
+            RequestAttempts attempts = RequestAttempts.getFromSessionContext(context.ctx);
+            LOG.debug(
+                    "State after complete. , context-error = {}, current-http-reqs = {}, toplevelid = {}, req"
+                            + " = {}, attempts = {}, passport = {}",
+                    String.valueOf(context.ctx.getError()),
+                    HttpMetricsChannelHandler.getInflightRequestCountFromChannel(context.channel),
+                    context.topLevelRequestId,
+                    context.request.getInfoForLogging(),
+                    String.valueOf(attempts),
+                    String.valueOf(context.passport));
+        }
+    }
+
+    private void logSlowRequestProcessing(PassportLogContext context) {
+        StartAndEnd inReqToOutResp = context.passport.findFirstStartAndLastEndStates(
+                PassportState.IN_REQ_HEADERS_RECEIVED, PassportState.OUT_REQ_LAST_CONTENT_SENT);
+        if (context.passport.calculateTimeBetween(inReqToOutResp) > WARN_REQ_PROCESSING_TIME_NS.get()) {
+            LOG.info(
+                    "Request processing took longer than threshold! toplevelid = {}, {}",
+                    context.topLevelRequestId,
+                    ChannelUtils.channelInfoForLogging(context.channel));
+        }
+    }
+
+    private void logSlowResponseProcessing(PassportLogContext context) {
+        StartAndEnd inRespToOutResp = context.passport.findLastStartAndFirstEndStates(
+                PassportState.IN_RESP_HEADERS_RECEIVED, PassportState.OUT_RESP_LAST_CONTENT_SENT);
+        if (context.passport.calculateTimeBetween(inRespToOutResp) > WARN_RESP_PROCESSING_TIME_NS.get()) {
+            LOG.info(
+                    "Response processing took longer than threshold! toplevelid = {}, {}",
+                    context.topLevelRequestId,
+                    ChannelUtils.channelInfoForLogging(context.channel));
+        }
+    }
+
+    private final class PassportLogContext {
+        private final Channel channel;
+        private final CurrentPassport passport;
+        private final HttpRequestMessage request;
+        private final HttpResponseMessage response;
+        private final SessionContext ctx;
+        private final String topLevelRequestId;
+
+        private PassportLogContext(Channel channel) {
+            this.channel = channel;
+            this.passport = CurrentPassport.fromChannel(channel);
+            this.request = ClientRequestReceiver.getRequestFromChannel(channel);
+            this.response = ClientRequestReceiver.getResponseFromChannel(channel);
+            this.ctx = request == null ? null : request.getContext();
+            this.topLevelRequestId = getRequestId(channel, ctx);
         }
     }
 
