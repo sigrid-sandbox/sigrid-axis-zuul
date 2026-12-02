@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
       copilot-requests: write
     strategy:
       fail-fast: false
@@ -71,6 +72,16 @@ jobs:
           echo "BRANCH=$branch" >> "$GITHUB_ENV"
           echo "OBJECTIVES=$RUNNER_TEMP/objectives.json" >> "$GITHUB_ENV"
           git switch -c "$branch"
+      # Skill installation and the agent log directory write into the checkout; keep them out of the commit.
+      - name: Keep tooling files out of the commit
+        run: printf '%s\n' '.agents/' 'skills-lock.json' 'copilot-logs/' >> .git/info/exclude
+      # Lets the agent avoid findings that an open pull request already addresses.
+      - name: List open autofix pull requests
+        run: |
+          gh pr list --state open --search "head:axis-autofix/" \
+            --json number,title,headRefName --jq '.[] | "#\(.number) \(.title) (\(.headRefName))"' \
+            > "$RUNNER_TEMP/open-prs.txt"
+          echo "OPEN_PRS=$RUNNER_TEMP/open-prs.txt" >> "$GITHUB_ENV"
       # Fetched here, not by the agent: the CLI asks for approval on URLs in shell commands.
       - name: Fetch Sigrid objectives
         if: matrix.area == 'osh-security'
@@ -83,7 +94,7 @@ jobs:
         env:
           TASK: ${{ matrix.task }}
         run: |
-          copilot -p "$TASK The objectives file, if the task mentions one, is $OBJECTIVES. Follow AGENTS.md. Commit the fix locally on the current branch; do not push, do not open a pull request and do not change files under .github/. Make the commit message say which finding was fixed and what changed. Never retry a failed tool call with different arguments." \
+          copilot -p "$TASK The objectives file, if the task mentions one, is $OBJECTIVES. Follow AGENTS.md. Open autofix pull requests are listed in $OPEN_PRS: do not pick a finding or file that one of them already addresses; pick the next candidate, or stop if none is left. Keep the change behaviour-preserving: keep log messages and their context (passport, filter name), exception handling and which object is released on error exactly as they are; do not move or rename public types, change public or protected signatures or return types, or add wrapper or alias classes; do not fix one dependency cycle by creating another. Change production code only (plus a test if needed), never skill, log or lock files. Before committing, run the change-feedback skill for maintainability and architecture and fix any new finding it reports instead of committing it. Commit the fix locally on the current branch; do not push, do not open a pull request and do not change files under .github/. Make the commit message say which finding was fixed and what changed. Never retry a failed tool call with different arguments." \
             --add-dir "$RUNNER_TEMP" \
             --allow-tool 'write' \
             --allow-tool 'read' \
@@ -93,6 +104,18 @@ jobs:
             --allow-tool 'shell(git status:*)' \
             --allow-tool 'axis' \
             --log-dir copilot-logs
+      # The agent does not compile; a failing build here stops the job before a broken pull request is opened.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+          cache: 'gradle'
+      - name: Compile
+        run: |
+          if [ "$(git rev-list --count "origin/${{ github.event.repository.default_branch }}..HEAD")" != 0 ]; then
+            ./gradlew compileJava compileTestJava --console=plain
+          fi
       - name: Push branch and open pull request
         env:
           # An app token, so the pull request starts the PR Build, Sigrid and review workflows.
