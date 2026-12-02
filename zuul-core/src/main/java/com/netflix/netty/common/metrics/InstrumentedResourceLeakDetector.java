@@ -17,7 +17,8 @@
 package com.netflix.netty.common.metrics;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.netflix.zuul.netty.SpectatorUtils;
+import com.netflix.spectator.api.CompositeRegistry;
+import com.netflix.spectator.api.Spectator;
 import io.netty.util.ResourceLeakDetector;
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -37,8 +38,9 @@ public class InstrumentedResourceLeakDetector<T> extends ResourceLeakDetector<T>
     public InstrumentedResourceLeakDetector(Class<?> resourceType, int samplingInterval) {
         super(resourceType, samplingInterval);
 
-        this.leakCounter =
-                SpectatorUtils.newGauge("NettyLeakDetector", resourceType.getSimpleName(), new AtomicInteger());
+        CompositeRegistry registry = Spectator.globalRegistry();
+        this.leakCounter = registry.gauge(
+                registry.createId("NettyLeakDetector", "id", resourceType.getSimpleName()), new AtomicInteger());
     }
 
     public InstrumentedResourceLeakDetector(Class<?> resourceType, int samplingInterval, long maxActive) {
