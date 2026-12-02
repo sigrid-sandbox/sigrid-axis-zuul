@@ -91,64 +91,92 @@ public class ClientResponseWriter extends ChannelInboundHandlerAdapter {
         Channel channel = ctx.channel();
 
         if (msg instanceof HttpResponseMessage resp) {
-
-            if (skipProcessing(resp)) {
-                return;
-            }
-
-            if (!isHandlingRequest || startedSendingResponseToClient) {
-                /* This can happen if we are already in the process of streaming response back to client OR NOT within active
-                  request/response cycle and something like IDLE or Request Read timeout occurs. In that case we have no way
-                  to recover other than closing the socket and cleaning up resources used by BOTH responses.
-                */
-                resp.disposeBufferedBody();
-                if (zuulResponse != null) {
-                    zuulResponse.disposeBufferedBody();
-                }
-                ctx.close(); // This will trigger CompleteEvent if one is needed
-                return;
-            }
-
-            startedSendingResponseToClient = true;
-            zuulResponse = resp;
-            if ("close".equalsIgnoreCase(zuulResponse.getHeaders().getFirst("Connection"))) {
-                closeConnection = true;
-            }
-            channel.attr(ClientRequestReceiver.ATTR_ZUUL_RESP).set(zuulResponse);
-
-            if (channel.isActive()) {
-                // track if response is being written before receiving LastContent for requests with a body
-                if (!ClientRequestReceiver.isLastContentReceivedForChannel(channel)
-                        && !shouldAllowPreemptiveResponse(channel)
-                        && zuulResponse.getInboundRequest().hasBody()) {
-                    responseBeforeReceivedLastContentCounter.increment();
-                    logger.warn(
-                            "Writing response to client channel before have received the LastContent of request! {},"
-                                    + " {}",
-                            zuulResponse.getInboundRequest().getInfoForLogging(),
-                            ChannelUtils.channelInfoForLogging(channel));
-                }
-                // Write out and flush the response to the client channel.
-                channel.write(buildHttpResponse(zuulResponse));
-                writeBufferedBodyContent(zuulResponse, channel);
-                channel.flush();
-            } else {
-                resp.disposeBufferedBody();
-                channel.close();
-            }
+            handleHttpResponseMessage(ctx, resp);
         } else if (msg instanceof HttpContent chunk) {
-
-            if (channel.isActive()) {
-                channel.writeAndFlush(chunk);
-            } else {
-                chunk.release();
-                channel.close();
-            }
+            handleHttpContentChunk(channel, chunk);
         } else {
-            // should never happen
-            ReferenceCountUtil.release(msg);
-            throw new ZuulException("Received invalid message from origin", true);
+            handleInvalidMessage(msg);
         }
+    }
+
+    private void handleHttpResponseMessage(ChannelHandlerContext ctx, HttpResponseMessage resp) {
+        Channel channel = ctx.channel();
+        if (skipProcessing(resp) || shouldCloseChannelDueToResponseState(ctx, resp)) {
+            return;
+        }
+
+        initializeResponseState(resp, channel);
+
+        if (channel.isActive()) {
+            writeResponseToActiveChannel(channel);
+            return;
+        }
+
+        resp.disposeBufferedBody();
+        channel.close();
+    }
+
+    private void initializeResponseState(HttpResponseMessage resp, Channel channel) {
+        startedSendingResponseToClient = true;
+        zuulResponse = resp;
+        if ("close".equalsIgnoreCase(zuulResponse.getHeaders().getFirst("Connection"))) {
+            closeConnection = true;
+        }
+        channel.attr(ClientRequestReceiver.ATTR_ZUUL_RESP).set(zuulResponse);
+    }
+
+    private void writeResponseToActiveChannel(Channel channel) {
+        trackResponseBeforeReceivedLastContent(channel);
+        channel.write(buildHttpResponse(zuulResponse));
+        writeBufferedBodyContent(zuulResponse, channel);
+        channel.flush();
+    }
+
+    private boolean shouldCloseChannelDueToResponseState(ChannelHandlerContext ctx, HttpResponseMessage resp) {
+        if (isHandlingRequest && !startedSendingResponseToClient) {
+            return false;
+        }
+
+        /* This can happen if we are already in the process of streaming response back to client OR NOT within active
+          request/response cycle and something like IDLE or Request Read timeout occurs. In that case we have no way
+          to recover other than closing the socket and cleaning up resources used by BOTH responses.
+        */
+        resp.disposeBufferedBody();
+        if (zuulResponse != null) {
+            zuulResponse.disposeBufferedBody();
+        }
+        ctx.close(); // This will trigger CompleteEvent if one is needed
+        return true;
+    }
+
+    private void trackResponseBeforeReceivedLastContent(Channel channel) {
+        // track if response is being written before receiving LastContent for requests with a body
+        if (!ClientRequestReceiver.isLastContentReceivedForChannel(channel)
+                && !shouldAllowPreemptiveResponse(channel)
+                && zuulResponse.getInboundRequest().hasBody()) {
+            responseBeforeReceivedLastContentCounter.increment();
+            logger.warn(
+                    "Writing response to client channel before have received the LastContent of request! {},"
+                            + " {}",
+                    zuulResponse.getInboundRequest().getInfoForLogging(),
+                    ChannelUtils.channelInfoForLogging(channel));
+        }
+    }
+
+    private void handleHttpContentChunk(Channel channel, HttpContent chunk) {
+        if (channel.isActive()) {
+            channel.writeAndFlush(chunk);
+            return;
+        }
+
+        chunk.release();
+        channel.close();
+    }
+
+    private void handleInvalidMessage(Object msg) {
+        // should never happen
+        ReferenceCountUtil.release(msg);
+        throw new ZuulException("Received invalid message from origin", true);
     }
 
     protected boolean shouldAllowPreemptiveResponse(Channel channel) {
