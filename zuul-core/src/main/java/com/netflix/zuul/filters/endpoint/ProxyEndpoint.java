@@ -693,75 +693,105 @@ public class ProxyEndpoint extends SyncZuulFilterAdapter<HttpRequestMessage, Htt
             SessionContext zuulCtx = context;
             ErrorType err = requestAttemptFactory.mapNettyToOutboundErrorType(ex);
 
-            // Be cautious about how much we log about errors from origins, as it can have perf implications at high
-            // rps.
-            if (zuulCtx.isInBrownoutMode()) {
-                // Don't include the stacktrace or the channel info.
-                logger.warn(
-                        "{}, origin = {}: {}", err.getStatusCategory().name(), origin.getName(), String.valueOf(ex));
-            } else {
-                String origChInfo = (origCh != null) ? ChannelUtils.channelInfoForLogging(origCh) : "";
-                if (logger.isInfoEnabled()) {
-                    // Include the stacktrace.
-                    logger.warn(
-                            "{}, origin = {}, origin channel info = {}",
-                            err.getStatusCategory().name(),
-                            origin.getName(),
-                            origChInfo,
-                            ex);
-                } else {
-                    logger.warn(
-                            "{}, origin = {}, {}, origin channel info = {}",
-                            err.getStatusCategory().name(),
-                            origin.getName(),
-                            String.valueOf(ex),
-                            origChInfo);
-                }
-            }
-
-            // Update the NIWS stat.
-            if (currentRequestStat != null) {
-                currentRequestStat.failAndSetErrorCode(err);
-            }
-
-            // Update RequestAttempt info.
-            if (currentRequestAttempt != null) {
-                currentRequestAttempt.complete(-1, currentRequestStat.duration(), ex);
-            }
+            logOriginError(err, origCh, ex);
+            updateRequestAttemptOnOriginError(err, ex);
 
             postErrorProcessing(ex, zuulCtx, err, chosenServer.get(), attemptNum);
 
-            ClientException niwsEx = new ClientException(
-                    ClientException.ErrorType.valueOf(err.getClientErrorType().name()));
-            if (!Objects.equals(chosenServer.get(), DiscoveryResult.EMPTY)) {
-                origin.onRequestExceptionWithServer(zuulRequest, chosenServer.get(), attemptNum, niwsEx);
-            }
+            ClientException niwsEx = buildClientException(err);
+            notifyOriginException(niwsEx);
 
-            boolean retryable = isRetryable(err);
-            if (retryable) {
-                origin.adjustRetryPolicyIfNeeded(zuulRequest);
-            }
-
-            if (retryable && isBelowRetryLimit()) {
-                // retry request with different origin
-                passport.add(PassportState.ORIGIN_RETRY_START);
-                proxyRequestToOrigin();
-            } else {
-                // Record the exception in context. An error filter should later run which can translate this into an
-                // app-specific error response if needed.
-                zuulCtx.setError(ex);
-                zuulCtx.setShouldSendErrorResponse(true);
-
-                StatusCategoryUtils.storeStatusCategoryIfNotAlreadyFailure(zuulCtx, err.getStatusCategory());
-                origin.recordFinalError(zuulRequest, ex);
-                origin.onRequestExecutionFailed(zuulRequest, chosenServer.get(), attemptNum - 1, niwsEx);
-
-                // Send error response to client
-                handleError(ex);
-            }
+            retryOrHandleFinalError(ex, err, niwsEx);
         } catch (Exception e) {
             // Use original origin returned exception
             handleError(ex);
+        }
+    }
+
+    private void logOriginError(ErrorType err, Channel origCh, Throwable ex) {
+        // Be cautious about how much we log about errors from origins, as it can have perf implications at high rps.
+        if (context.isInBrownoutMode()) {
+            logBrownoutOriginError(err, ex);
+            return;
+        }
+
+        logDetailedOriginError(err, origCh, ex);
+    }
+
+    private void logBrownoutOriginError(ErrorType err, Throwable ex) {
+        // Don't include the stacktrace or the channel info.
+        logger.warn("{}, origin = {}: {}", err.getStatusCategory().name(), origin.getName(), String.valueOf(ex));
+    }
+
+    private void logDetailedOriginError(ErrorType err, Channel origCh, Throwable ex) {
+        String origChInfo = (origCh != null) ? ChannelUtils.channelInfoForLogging(origCh) : "";
+        if (logger.isInfoEnabled()) {
+            // Include the stacktrace.
+            logger.warn(
+                    "{}, origin = {}, origin channel info = {}",
+                    err.getStatusCategory().name(),
+                    origin.getName(),
+                    origChInfo,
+                    ex);
+        } else {
+            logger.warn(
+                    "{}, origin = {}, {}, origin channel info = {}",
+                    err.getStatusCategory().name(),
+                    origin.getName(),
+                    String.valueOf(ex),
+                    origChInfo);
+        }
+    }
+
+    private void retryOrHandleFinalError(Throwable ex, ErrorType err, ClientException niwsEx) {
+        boolean retryable = isRetryable(err);
+        if (retryable) {
+            origin.adjustRetryPolicyIfNeeded(zuulRequest);
+        }
+
+        if (retryable && isBelowRetryLimit()) {
+            // retry request with different origin
+            passport.add(PassportState.ORIGIN_RETRY_START);
+            proxyRequestToOrigin();
+            return;
+        }
+
+        handleOriginErrorWithoutRetry(ex, err, niwsEx);
+    }
+
+    private void handleOriginErrorWithoutRetry(Throwable ex, ErrorType err, ClientException niwsEx) {
+        // Record the exception in context. An error filter should later run which can translate this into an
+        // app-specific error response if needed.
+        context.setError(ex);
+        context.setShouldSendErrorResponse(true);
+
+        StatusCategoryUtils.storeStatusCategoryIfNotAlreadyFailure(context, err.getStatusCategory());
+        origin.recordFinalError(zuulRequest, ex);
+        origin.onRequestExecutionFailed(zuulRequest, chosenServer.get(), attemptNum - 1, niwsEx);
+
+        // Send error response to client
+        handleError(ex);
+    }
+
+    private void updateRequestAttemptOnOriginError(ErrorType err, Throwable ex) {
+        // Update the NIWS stat.
+        if (currentRequestStat != null) {
+            currentRequestStat.failAndSetErrorCode(err);
+        }
+
+        // Update RequestAttempt info.
+        if (currentRequestAttempt != null) {
+            currentRequestAttempt.complete(-1, currentRequestStat.duration(), ex);
+        }
+    }
+
+    private ClientException buildClientException(ErrorType err) {
+        return new ClientException(ClientException.ErrorType.valueOf(err.getClientErrorType().name()));
+    }
+
+    private void notifyOriginException(ClientException niwsEx) {
+        if (!Objects.equals(chosenServer.get(), DiscoveryResult.EMPTY)) {
+            origin.onRequestExceptionWithServer(zuulRequest, chosenServer.get(), attemptNum, niwsEx);
         }
     }
 
