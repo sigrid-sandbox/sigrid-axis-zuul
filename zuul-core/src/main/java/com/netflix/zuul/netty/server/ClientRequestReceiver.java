@@ -281,66 +281,86 @@ public class ClientRequestReceiver extends ChannelDuplexHandler {
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         if (evt instanceof CompleteEvent completeEvent) {
-            CompleteReason reason = completeEvent.getReason();
-            if (zuulRequest != null) {
-                zuulRequest.getContext().cancel();
-                zuulRequest.disposeBufferedBody();
-                CurrentPassport passport = CurrentPassport.fromSessionContext(zuulRequest.getContext());
-                if ((passport != null) && (passport.findState(PassportState.OUT_RESP_LAST_CONTENT_SENT) == null)) {
-                    // Only log this state if the response does not seem to have completed normally.
-                    passport.add(PassportState.IN_REQ_CANCELLED);
-                }
-            }
-
-            if (reason == CompleteReason.INACTIVE && zuulRequest != null) {
-                this.handleClientChannelInactiveEvent(zuulRequest);
-            }
-
-            if (reason == CompleteReason.PIPELINE_REJECT && zuulRequest != null) {
-                StatusCategoryUtils.setStatusCategory(
-                        zuulRequest.getContext(), ZuulStatusCategory.FAILURE_CLIENT_PIPELINE_REJECT);
-            }
-
-            if (reason != CompleteReason.SESSION_COMPLETE && zuulRequest != null) {
-                SessionContext zuulCtx = zuulRequest.getContext();
-                if (clientRequest != null) {
-                    if (LOG.isInfoEnabled()) {
-                        // With http/2, the netty codec closes/completes the stream immediately after writing the
-                        // lastcontent
-                        // of response to the channel, which causes this CompleteEvent to fire before we have cleaned up
-                        // state. But
-                        // that's ok, so don't log in that case.
-                        if (Objects.equals(zuulRequest.getProtocol(), "HTTP/2")) {
-                            LOG.debug(
-                                    "Client {} request UUID {} to {} completed with reason = {}, {}",
-                                    clientRequest.method(),
-                                    zuulCtx.getUUID(),
-                                    clientRequest.uri(),
-                                    reason.name(),
-                                    ChannelUtils.channelInfoForLogging(ctx.channel()));
-                        }
-                    }
-                }
-            }
-
-            if (zuulRequest == null) {
-                Spectator.globalRegistry()
-                        .counter("zuul.client.complete.null", "reason", String.valueOf(reason))
-                        .increment();
-            }
-
-            clientRequest = null;
-            zuulRequest = null;
+            handleCompleteEvent(ctx, completeEvent.getReason());
         }
 
         super.userEventTriggered(ctx, evt);
 
         if (evt instanceof CompleteEvent) {
-            Channel channel = ctx.channel();
-            channel.attr(ATTR_ZUUL_REQ).set(null);
-            channel.attr(ATTR_ZUUL_RESP).set(null);
-            channel.attr(ATTR_LAST_CONTENT_RECEIVED).set(null);
+            clearChannelRequestState(ctx.channel());
         }
+    }
+
+    private void handleCompleteEvent(ChannelHandlerContext ctx, CompleteReason reason) {
+        cancelZuulRequestOnCompleteEvent();
+        updateStatusCategoryForCompleteReason(reason);
+        logHttp2CompletionOnCompleteEvent(ctx, reason);
+        incrementNullRequestCounter(reason);
+        clientRequest = null;
+        zuulRequest = null;
+    }
+
+    private void cancelZuulRequestOnCompleteEvent() {
+        if (zuulRequest == null) {
+            return;
+        }
+
+        zuulRequest.getContext().cancel();
+        zuulRequest.disposeBufferedBody();
+        CurrentPassport passport = CurrentPassport.fromSessionContext(zuulRequest.getContext());
+        if ((passport != null) && (passport.findState(PassportState.OUT_RESP_LAST_CONTENT_SENT) == null)) {
+            // Only log this state if the response does not seem to have completed normally.
+            passport.add(PassportState.IN_REQ_CANCELLED);
+        }
+    }
+
+    private void updateStatusCategoryForCompleteReason(CompleteReason reason) {
+        if ((reason == CompleteReason.INACTIVE) && (zuulRequest != null)) {
+            this.handleClientChannelInactiveEvent(zuulRequest);
+        }
+
+        if ((reason == CompleteReason.PIPELINE_REJECT) && (zuulRequest != null)) {
+            StatusCategoryUtils.setStatusCategory(
+                    zuulRequest.getContext(), ZuulStatusCategory.FAILURE_CLIENT_PIPELINE_REJECT);
+        }
+    }
+
+    private void logHttp2CompletionOnCompleteEvent(ChannelHandlerContext ctx, CompleteReason reason) {
+        if ((reason == CompleteReason.SESSION_COMPLETE) || (zuulRequest == null)) {
+            return;
+        }
+
+        SessionContext zuulCtx = zuulRequest.getContext();
+        if ((clientRequest == null) || !LOG.isInfoEnabled()) {
+            return;
+        }
+
+        // With http/2, the netty codec closes/completes the stream immediately after writing the
+        // lastcontent of response to the channel, which causes this CompleteEvent to fire before we
+        // have cleaned up state. But that's ok, so don't log in that case.
+        if (Objects.equals(zuulRequest.getProtocol(), "HTTP/2")) {
+            LOG.debug(
+                    "Client {} request UUID {} to {} completed with reason = {}, {}",
+                    clientRequest.method(),
+                    zuulCtx.getUUID(),
+                    clientRequest.uri(),
+                    reason.name(),
+                    ChannelUtils.channelInfoForLogging(ctx.channel()));
+        }
+    }
+
+    private void incrementNullRequestCounter(CompleteReason reason) {
+        if (zuulRequest == null) {
+            Spectator.globalRegistry()
+                    .counter("zuul.client.complete.null", "reason", String.valueOf(reason))
+                    .increment();
+        }
+    }
+
+    private void clearChannelRequestState(Channel channel) {
+        channel.attr(ATTR_ZUUL_REQ).set(null);
+        channel.attr(ATTR_ZUUL_RESP).set(null);
+        channel.attr(ATTR_LAST_CONTENT_RECEIVED).set(null);
     }
 
     /**
