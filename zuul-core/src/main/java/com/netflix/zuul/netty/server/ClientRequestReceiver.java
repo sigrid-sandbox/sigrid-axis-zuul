@@ -391,62 +391,26 @@ public class ClientRequestReceiver extends ChannelDuplexHandler {
     // Build a ZuulMessage from the netty request.
     private HttpRequestMessage buildZuulHttpRequest(HttpRequest nativeRequest, ChannelHandlerContext clientCtx) {
         PerfMark.attachTag("path", nativeRequest, HttpRequest::uri);
-        // Setup the context for this request.
-        SessionContext context;
-        if (decorator != null) { // Optionally decorate the context.
-            SessionContext tempContext = new SessionContext();
-            // Store the netty channel in SessionContext.
-            tempContext.set(CommonContextKeys.NETTY_SERVER_CHANNEL_HANDLER_CONTEXT, clientCtx);
-            context = decorator.decorate(tempContext);
-            // We expect the UUID is present after decoration
-            PerfMark.attachTag("uuid", context, SessionContext::getUUID);
-        } else {
-            context = new SessionContext();
-        }
-
-        // Get the client IP (ignore XFF headers at this point, as that can be app specific).
+        SessionContext context = createSessionContext(clientCtx);
         Channel channel = clientCtx.channel();
+        HttpRequestMessage request = createHttpRequestMessage(nativeRequest, channel, context);
+        context.set(CommonContextKeys.NETTY_HTTP_REQUEST, nativeRequest);
+        channel.attr(ATTR_ZUUL_REQ).set(request);
+        bufferBodyIfPresent(nativeRequest, request);
+        return request;
+    }
+
+    private HttpRequestMessage createHttpRequestMessage(
+            HttpRequest nativeRequest, Channel channel, SessionContext context) {
         String clientIp = getClientIp(channel);
+        int port = channel.attr(SourceAddressChannelHandler.ATTR_SERVER_LOCAL_PORT).get();
+        String serverName = channel.attr(SourceAddressChannelHandler.ATTR_SERVER_LOCAL_ADDRESS).get();
+        SocketAddress clientDestinationAddress = channel.attr(SourceAddressChannelHandler.ATTR_LOCAL_ADDR).get();
+        addProxyProtocolDestinationAddress(context, channel);
+        String scheme = addSslHandshakeInfoAndGetScheme(context, channel);
+        String protocol = getRequestProtocol(channel, nativeRequest);
+        String path = getRequestPath(nativeRequest, context);
 
-        // This is the only way I found to get the port of the request with netty...
-        int port =
-                channel.attr(SourceAddressChannelHandler.ATTR_SERVER_LOCAL_PORT).get();
-        String serverName = channel.attr(SourceAddressChannelHandler.ATTR_SERVER_LOCAL_ADDRESS)
-                .get();
-        SocketAddress clientDestinationAddress =
-                channel.attr(SourceAddressChannelHandler.ATTR_LOCAL_ADDR).get();
-        InetSocketAddress proxyProtocolDestinationAddress = channel.attr(
-                        SourceAddressChannelHandler.ATTR_PROXY_PROTOCOL_DESTINATION_ADDRESS)
-                .get();
-        if (proxyProtocolDestinationAddress != null) {
-            context.set(CommonContextKeys.PROXY_PROTOCOL_DESTINATION_ADDRESS, proxyProtocolDestinationAddress);
-        }
-
-        // Store info about the SSL handshake if applicable, and choose the http scheme.
-        String scheme = SCHEME_HTTP;
-        SslHandshakeInfo sslHandshakeInfo =
-                channel.attr(SslHandshakeInfoHandler.ATTR_SSL_INFO).get();
-        if (sslHandshakeInfo != null) {
-            context.set(CommonContextKeys.SSL_HANDSHAKE_INFO, sslHandshakeInfo);
-            scheme = SCHEME_HTTPS;
-        }
-
-        // Decide if this is HTTP/1 or HTTP/2.
-        String protocol = channel.attr(Http2OrHttpHandler.PROTOCOL_NAME).get();
-        if (protocol == null) {
-            protocol = nativeRequest.protocolVersion().text();
-        }
-
-        // Strip off the query from the path.
-        String path;
-        try {
-            path = HttpUtils.parsePath(preProcessPath(nativeRequest.uri()));
-        } catch (URISyntaxException ex) {
-            path = nativeRequest.uri();
-            context.put(CommonContextKeys.BAD_URI_REASON, ex.getReason());
-        }
-
-        // Setup the req/resp message objects.
         HttpRequestMessage request = new HttpRequestMessageImpl(
                 context,
                 protocol,
@@ -461,29 +425,66 @@ public class ClientRequestReceiver extends ChannelDuplexHandler {
                 clientDestinationAddress,
                 false);
 
-        // Try to decide if this request has a body or not based on the headers (as we won't yet have
-        // received any of the content).
-        // NOTE that we also later may override this if it is Chunked encoding, but we receive
-        // a LastHttpContent without any prior HttpContent's.
         if (HttpUtils.hasChunkedTransferEncodingHeader(request) || HttpUtils.hasNonZeroContentLengthHeader(request)) {
             request.setHasBody(true);
         }
 
-        // Store this original request info for future reference (ie. for metrics and access logging purposes).
         request.storeInboundRequest();
+        return request;
+    }
 
-        // Store the netty request for use later.
-        context.set(CommonContextKeys.NETTY_HTTP_REQUEST, nativeRequest);
-
-        // Store zuul request on netty channel for later use.
-        channel.attr(ATTR_ZUUL_REQ).set(request);
-
+    private void bufferBodyIfPresent(HttpRequest nativeRequest, HttpRequestMessage request) {
         if (nativeRequest instanceof DefaultFullHttpRequest defaultFullHttpRequest) {
             ByteBuf chunk = defaultFullHttpRequest.content();
             request.bufferBodyContents(new DefaultLastHttpContent(chunk));
         }
+    }
 
-        return request;
+    private SessionContext createSessionContext(ChannelHandlerContext clientCtx) {
+        if (decorator == null) {
+            return new SessionContext();
+        }
+
+        SessionContext tempContext = new SessionContext();
+        tempContext.set(CommonContextKeys.NETTY_SERVER_CHANNEL_HANDLER_CONTEXT, clientCtx);
+        SessionContext context = decorator.decorate(tempContext);
+        PerfMark.attachTag("uuid", context, SessionContext::getUUID);
+        return context;
+    }
+
+    private void addProxyProtocolDestinationAddress(SessionContext context, Channel channel) {
+        InetSocketAddress proxyProtocolDestinationAddress =
+                channel.attr(SourceAddressChannelHandler.ATTR_PROXY_PROTOCOL_DESTINATION_ADDRESS).get();
+        if (proxyProtocolDestinationAddress != null) {
+            context.set(CommonContextKeys.PROXY_PROTOCOL_DESTINATION_ADDRESS, proxyProtocolDestinationAddress);
+        }
+    }
+
+    private String addSslHandshakeInfoAndGetScheme(SessionContext context, Channel channel) {
+        SslHandshakeInfo sslHandshakeInfo = channel.attr(SslHandshakeInfoHandler.ATTR_SSL_INFO).get();
+        if (sslHandshakeInfo == null) {
+            return SCHEME_HTTP;
+        }
+
+        context.set(CommonContextKeys.SSL_HANDSHAKE_INFO, sslHandshakeInfo);
+        return SCHEME_HTTPS;
+    }
+
+    private String getRequestProtocol(Channel channel, HttpRequest nativeRequest) {
+        String protocol = channel.attr(Http2OrHttpHandler.PROTOCOL_NAME).get();
+        if (protocol != null) {
+            return protocol;
+        }
+        return nativeRequest.protocolVersion().text();
+    }
+
+    private String getRequestPath(HttpRequest nativeRequest, SessionContext context) {
+        try {
+            return HttpUtils.parsePath(preProcessPath(nativeRequest.uri()));
+        } catch (URISyntaxException ex) {
+            context.put(CommonContextKeys.BAD_URI_REASON, ex.getReason());
+            return nativeRequest.uri();
+        }
     }
 
     protected String getClientIp(Channel channel) {
