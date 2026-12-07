@@ -171,56 +171,91 @@ public class DefaultClientChannelManager implements ClientChannelManager {
         DiscoveryResult discoveryResult = conn.getServer();
         updateServerStatsOnRelease(conn);
 
-        boolean released = false;
-
-        if (conn.isShouldClose()) {
-            // Close and discard the connection, as it has been flagged (possibly due to receiving a non-channel error
-            // like a 503).
-            conn.setInPool(false);
-            conn.close();
-            LOG.debug(
-                    "[{}] closing conn flagged to be closed", conn.getChannel().id());
-        } else if (isConnectionExpired(conn.getUsageCount())) {
-            conn.setInPool(false);
-            conn.close();
-            metrics.closeExpiredConnLifetimeCounter().increment();
-            LOG.debug(
-                    "[{}] closing conn lifetime expired, usage: {}",
-                    conn.getChannel().id(),
-                    conn.getUsageCount());
-        } else if (connPoolConfig.isCloseOnCircuitBreakerEnabled() && discoveryResult.isCircuitBreakerTripped()) {
-            LOG.debug(
-                    "[{}] closing conn, server circuit breaker tripped",
-                    conn.getChannel().id());
-            metrics.circuitBreakerClose().increment();
-            // Don't put conns for currently circuit-tripped servers back into the pool.
-            conn.setInPool(false);
-            conn.close();
-        } else if (!conn.isActive()) {
-            LOG.debug("[{}] conn inactive, cleaning up", conn.getChannel().id());
-            // Connection is already closed, so discard.
-            metrics.alreadyClosedCounter().increment();
-            // make sure to decrement OpenConnectionCounts
-            conn.updateServerStats();
-            conn.setInPool(false);
-        } else {
-            releaseHandlers(conn);
-
-            // Attempt to return connection to the pool.
-            IConnectionPool pool = perServerPools.get(discoveryResult);
-            if (pool != null) {
-                released = pool.release(conn);
-            } else {
-                // The pool for this server no longer exists (maybe due to it falling out of
-                // discovery).
-                conn.setInPool(false);
-                released = false;
-                conn.close();
-            }
-
-            LOG.debug("PooledConnection released: {}", conn);
+        if (closeOrCleanupIfNeeded(conn, discoveryResult)) {
+            return false;
         }
 
+        return releaseActiveConnection(conn, discoveryResult);
+    }
+
+    private boolean closeOrCleanupIfNeeded(PooledConnection conn, DiscoveryResult discoveryResult) {
+        return closeIfFlagged(conn)
+                || closeIfExpired(conn)
+                || closeIfCircuitTripped(conn, discoveryResult)
+                || closeIfInactive(conn);
+    }
+
+    private boolean closeIfFlagged(PooledConnection conn) {
+        if (!conn.isShouldClose()) {
+            return false;
+        }
+        // Close and discard the connection, as it has been flagged (possibly due to receiving a non-channel error
+        // like a 503).
+        conn.setInPool(false);
+        conn.close();
+        LOG.debug(
+                "[{}] closing conn flagged to be closed", conn.getChannel().id());
+        return true;
+    }
+
+    private boolean closeIfExpired(PooledConnection conn) {
+        if (!isConnectionExpired(conn.getUsageCount())) {
+            return false;
+        }
+        conn.setInPool(false);
+        conn.close();
+        metrics.closeExpiredConnLifetimeCounter().increment();
+        LOG.debug(
+                "[{}] closing conn lifetime expired, usage: {}",
+                conn.getChannel().id(),
+                conn.getUsageCount());
+        return true;
+    }
+
+    private boolean closeIfCircuitTripped(PooledConnection conn, DiscoveryResult discoveryResult) {
+        if (!connPoolConfig.isCloseOnCircuitBreakerEnabled() || !discoveryResult.isCircuitBreakerTripped()) {
+            return false;
+        }
+        LOG.debug(
+                "[{}] closing conn, server circuit breaker tripped",
+                conn.getChannel().id());
+        metrics.circuitBreakerClose().increment();
+        // Don't put conns for currently circuit-tripped servers back into the pool.
+        conn.setInPool(false);
+        conn.close();
+        return true;
+    }
+
+    private boolean closeIfInactive(PooledConnection conn) {
+        if (conn.isActive()) {
+            return false;
+        }
+        LOG.debug("[{}] conn inactive, cleaning up", conn.getChannel().id());
+        // Connection is already closed, so discard.
+        metrics.alreadyClosedCounter().increment();
+        // make sure to decrement OpenConnectionCounts
+        conn.updateServerStats();
+        conn.setInPool(false);
+        return true;
+    }
+
+    private boolean releaseActiveConnection(PooledConnection conn, DiscoveryResult discoveryResult) {
+        releaseHandlers(conn);
+
+        // Attempt to return connection to the pool.
+        IConnectionPool pool = perServerPools.get(discoveryResult);
+        boolean released;
+        if (pool != null) {
+            released = pool.release(conn);
+        } else {
+            // The pool for this server no longer exists (maybe due to it falling out of
+            // discovery).
+            conn.setInPool(false);
+            released = false;
+            conn.close();
+        }
+
+        LOG.debug("PooledConnection released: {}", conn);
         return released;
     }
 
