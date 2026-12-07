@@ -15,7 +15,7 @@
  */
 package com.netflix.zuul.netty.server.http2;
 
-import com.netflix.zuul.netty.SpectatorUtils;
+import com.netflix.zuul.stats.monitoring.SpectatorUtils;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http2.Http2Exception;

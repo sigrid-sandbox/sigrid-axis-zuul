@@ -16,49 +16,34 @@
 
 package com.netflix.zuul.netty;
 
-import com.netflix.spectator.api.CompositeRegistry;
 import com.netflix.spectator.api.Counter;
-import com.netflix.spectator.api.Id;
-import com.netflix.spectator.api.Spectator;
 import com.netflix.spectator.api.Timer;
 
+@Deprecated
 public final class SpectatorUtils {
     private SpectatorUtils() {}
 
     public static Counter newCounter(String name, String id) {
-        return Spectator.globalRegistry().counter(name, "id", id);
+        return com.netflix.zuul.stats.monitoring.SpectatorUtils.newCounter(name, id);
     }
 
     public static Counter newCounter(String name, String id, String... tags) {
-        String[] allTags = getTagsWithId(id, tags);
-        return Spectator.globalRegistry().counter(name, allTags);
+        return com.netflix.zuul.stats.monitoring.SpectatorUtils.newCounter(name, id, tags);
     }
 
     public static Timer newTimer(String name, String id) {
-        return Spectator.registry().timer(name, "id", id);
+        return com.netflix.zuul.stats.monitoring.SpectatorUtils.newTimer(name, id);
     }
 
     public static Timer newTimer(String name, String id, String... tags) {
-        return Spectator.globalRegistry().timer(name, getTagsWithId(id, tags));
+        return com.netflix.zuul.stats.monitoring.SpectatorUtils.newTimer(name, id, tags);
     }
 
     public static <T extends Number> T newGauge(String name, String id, T number) {
-        CompositeRegistry registry = Spectator.globalRegistry();
-        Id gaugeId = registry.createId(name, "id", id);
-        return registry.gauge(gaugeId, number);
+        return com.netflix.zuul.stats.monitoring.SpectatorUtils.newGauge(name, id, number);
     }
 
     public static <T extends Number> T newGauge(String name, String id, T number, String... tags) {
-        CompositeRegistry registry = Spectator.globalRegistry();
-        Id gaugeId = registry.createId(name, getTagsWithId(id, tags));
-        return registry.gauge(gaugeId, number);
-    }
-
-    private static String[] getTagsWithId(String id, String[] tags) {
-        String[] allTags = new String[tags.length + 2];
-        System.arraycopy(tags, 0, allTags, 0, tags.length);
-        allTags[allTags.length - 2] = "id";
-        allTags[allTags.length - 1] = id;
-        return allTags;
+        return com.netflix.zuul.stats.monitoring.SpectatorUtils.newGauge(name, id, number, tags);
     }
 }

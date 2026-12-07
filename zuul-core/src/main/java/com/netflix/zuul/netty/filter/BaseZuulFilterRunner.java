@@ -34,7 +34,7 @@ import com.netflix.zuul.message.http.HttpRequestInfo;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.netty.MethodBinding;
-import com.netflix.zuul.netty.SpectatorUtils;
+import com.netflix.zuul.stats.monitoring.SpectatorUtils;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.HttpContent;
 import io.netty.util.concurrent.EventExecutor;
