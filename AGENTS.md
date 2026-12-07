@@ -17,5 +17,5 @@ If it reports drift, fix it, or explain why the new dependency is intended.
 
 - Never change files under `.github/`.
 - Never push to `main`, never force-push, never merge.
-- Keep changes behaviour-preserving (move, extract, rename); leave public APIs and tests as they are.
-- Do not run the full build or test suite; the pull request checks do that.
+- Keep changes behaviour-preserving (move, extract, rename); leave public APIs and tests as they are, unless the task is an architecture change, which may move types and change public signatures to remove a dependency.
+- Do not run the full build or test suite; the pull request checks do that. A scoped compile (`./gradlew compileJava compileTestJava`) is fine.
