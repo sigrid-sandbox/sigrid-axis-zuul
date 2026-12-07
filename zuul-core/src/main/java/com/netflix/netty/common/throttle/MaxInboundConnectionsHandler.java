@@ -18,8 +18,8 @@ package com.netflix.netty.common.throttle;
 
 import com.netflix.spectator.api.Counter;
 import com.netflix.spectator.api.Registry;
-import com.netflix.zuul.passport.CurrentPassport;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.CurrentPassport;
+import com.netflix.netty.common.passport.PassportState;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;

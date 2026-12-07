@@ -17,8 +17,8 @@
 package com.netflix.netty.common.throttle;
 
 import com.netflix.netty.common.proxyprotocol.HAProxyMessageChannelHandler;
-import com.netflix.zuul.passport.CurrentPassport;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.CurrentPassport;
+import com.netflix.netty.common.passport.PassportState;
 import com.netflix.zuul.stats.status.StatusCategory;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;

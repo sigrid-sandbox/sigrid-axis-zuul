@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul;
+package com.netflix.netty.common.attrs;
 
 import com.google.common.annotations.VisibleForTesting;
 import java.util.Collections;

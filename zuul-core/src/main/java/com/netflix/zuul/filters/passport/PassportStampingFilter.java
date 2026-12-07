@@ -18,8 +18,8 @@ package com.netflix.zuul.filters.passport;
 
 import com.netflix.zuul.filters.SyncZuulFilterAdapter;
 import com.netflix.zuul.message.ZuulMessage;
-import com.netflix.zuul.passport.CurrentPassport;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.PassportState;
+import com.netflix.zuul.context.CommonContextKeys;
 
 /**
  * Created by saroskar on 2/18/17.
@@ -46,7 +46,7 @@ public abstract class PassportStampingFilter<T extends ZuulMessage> extends Sync
 
     @Override
     public T apply(T input) {
-        CurrentPassport.fromSessionContext(input.getContext()).add(stamp);
+        input.getContext().get(CommonContextKeys.PASSPORT).add(stamp);
         return input;
     }
 }

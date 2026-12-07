@@ -17,8 +17,8 @@
 package com.netflix.netty.common;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.netflix.zuul.passport.CurrentPassport;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.CurrentPassport;
+import com.netflix.netty.common.passport.PassportState;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.HttpRequest;

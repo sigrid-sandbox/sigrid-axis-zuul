@@ -16,7 +16,7 @@
 
 package com.netflix.zuul.netty;
 
-import com.netflix.zuul.passport.CurrentPassport;
+import com.netflix.netty.common.passport.CurrentPassport;
 import io.netty.channel.Channel;
 
 public class ChannelUtils {

@@ -14,25 +14,27 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.passport;
+package com.netflix.netty.common.passport;
 
-public class StartAndEnd {
-    long startTime = -1;
-    long endTime = -1;
+public class PassportItem {
+    private final long time;
+    private final PassportState state;
 
-    public long getStart() {
-        return startTime;
+    public PassportItem(PassportState state, long time) {
+        this.time = time;
+        this.state = state;
     }
 
-    public long getEnd() {
-        return endTime;
+    public long getTime() {
+        return time;
     }
 
-    boolean startNotFound() {
-        return startTime == -1;
+    public PassportState getState() {
+        return state;
     }
 
-    boolean endNotFound() {
-        return endTime == -1;
+    @Override
+    public String toString() {
+        return time + "=" + state;
     }
 }

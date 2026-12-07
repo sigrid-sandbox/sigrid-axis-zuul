@@ -26,13 +26,13 @@ import static com.netflix.zuul.constants.ZuulHeaders.X_ZUUL_PROXY_ATTEMPTS;
 import static com.netflix.zuul.constants.ZuulHeaders.X_ZUUL_STATUS;
 
 import com.netflix.config.DynamicBooleanProperty;
+import com.netflix.zuul.context.CommonContextKeys;
 import com.netflix.zuul.context.SessionContext;
 import com.netflix.zuul.exception.ZuulException;
 import com.netflix.zuul.filters.http.HttpOutboundSyncFilter;
 import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.niws.RequestAttempts;
-import com.netflix.zuul.passport.CurrentPassport;
 import com.netflix.zuul.stats.status.StatusCategory;
 import com.netflix.zuul.stats.status.StatusCategoryUtils;
 import org.slf4j.Logger;
@@ -94,7 +94,7 @@ public class ZuulResponseFilter extends HttpOutboundSyncFilter {
             }
 
             if (response.getStatus() >= 500) {
-                logger.info("Passport: {}", CurrentPassport.fromSessionContext(context));
+                logger.info("Passport: {}", context.get(CommonContextKeys.PASSPORT));
             }
 
             if (logger.isDebugEnabled()) {

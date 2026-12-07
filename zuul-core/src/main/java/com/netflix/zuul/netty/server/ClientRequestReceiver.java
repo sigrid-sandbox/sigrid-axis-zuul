@@ -35,8 +35,8 @@ import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.netty.ChannelUtils;
 import com.netflix.zuul.netty.server.http2.Http2OrHttpHandler;
 import com.netflix.zuul.netty.server.ssl.SslHandshakeInfoHandler;
-import com.netflix.zuul.passport.CurrentPassport;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.CurrentPassport;
+import com.netflix.netty.common.passport.PassportState;
 import com.netflix.zuul.stats.status.StatusCategoryUtils;
 import com.netflix.zuul.stats.status.ZuulStatusCategory;
 import com.netflix.zuul.util.HttpUtils;
@@ -307,7 +307,7 @@ public class ClientRequestReceiver extends ChannelDuplexHandler {
 
         zuulRequest.getContext().cancel();
         zuulRequest.disposeBufferedBody();
-        CurrentPassport passport = CurrentPassport.fromSessionContext(zuulRequest.getContext());
+        CurrentPassport passport = zuulRequest.getContext().get(CommonContextKeys.PASSPORT);
         if ((passport != null) && (passport.findState(PassportState.OUT_RESP_LAST_CONTENT_SENT) == null)) {
             // Only log this state if the response does not seem to have completed normally.
             passport.add(PassportState.IN_REQ_CANCELLED);

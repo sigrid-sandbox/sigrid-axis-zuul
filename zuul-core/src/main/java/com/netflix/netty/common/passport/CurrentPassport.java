@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.passport;
+package com.netflix.netty.common.passport;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Ticker;
@@ -22,8 +22,6 @@ import com.google.common.collect.Sets;
 import com.netflix.config.CachedDynamicBooleanProperty;
 import com.netflix.spectator.api.Counter;
 import com.netflix.spectator.api.Spectator;
-import com.netflix.zuul.context.CommonContextKeys;
-import com.netflix.zuul.context.SessionContext;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import java.util.ArrayDeque;
@@ -117,10 +115,6 @@ public class CurrentPassport {
             return new CountingCurrentPassport();
         }
         return new CurrentPassport();
-    }
-
-    public static CurrentPassport fromSessionContext(SessionContext ctx) {
-        return ctx.get(CommonContextKeys.PASSPORT);
     }
 
     public static CurrentPassport createForChannel(Channel ch) {

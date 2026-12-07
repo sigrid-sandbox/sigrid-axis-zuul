@@ -18,7 +18,7 @@ package com.netflix.zuul.netty.connectionpool;
 
 import com.netflix.spectator.api.Counter;
 import com.netflix.zuul.discovery.DiscoveryResult;
-import com.netflix.zuul.passport.CurrentPassport;
+import com.netflix.netty.common.passport.CurrentPassport;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelPipeline;

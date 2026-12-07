@@ -19,7 +19,7 @@ package com.netflix.netty.common.proxyprotocol;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.net.InetAddresses;
 import com.netflix.netty.common.SourceAddressChannelHandler;
-import com.netflix.zuul.Attrs;
+import com.netflix.netty.common.attrs.Attrs;
 import com.netflix.zuul.netty.server.Server;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFutureListener;
