@@ -97,13 +97,10 @@ jobs:
             "https://sigrid-says.com/rest/analysis-results/api/v1/objectives-evaluation/sigridsandbox?startDate=$today&endDate=$today" \
             -o "$OBJECTIVES"
           unmet=$(jq -r '
-            def objective_name: (.name? // .feature? // .type? // "") | tostring;
-            def relevant: objective_name | test("security|open.?source"; "i");
-            def unmet: ((.status? // "") | tostring | test("unmet|not.?met|fail|violat"; "i")) or (.met? == false);
-            [.. | objects | select(.systemName? == "autofix-zuul")] | first
-            | [.. | objects | select(relevant and (has("status") or has("met")))]
+            [.systems[] | select(.systemName == "autofix-zuul") | .objectives[]
+              | select(.feature == "SECURITY" or .feature == "OPEN_SOURCE_HEALTH")]
             | if length == 0 then error("no security or open source health objectives found") else . end
-            | [.[] | select(unmet) | objective_name] | unique | join(" ")
+            | [.[] | select(.targetMetAtEnd == "NOT_MET") | .feature] | unique | join(" ")
           ' "$OBJECTIVES")
           echo "Unmet objectives: ${unmet:-none}"
           echo "unmet=$unmet" >> "$GITHUB_OUTPUT"
