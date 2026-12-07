@@ -20,7 +20,7 @@ import com.netflix.config.CachedDynamicIntProperty;
 import com.netflix.spectator.api.Counter;
 import com.netflix.zuul.exception.ZuulFilterConcurrencyExceededException;
 import com.netflix.zuul.message.ZuulMessage;
-import com.netflix.zuul.netty.SpectatorUtils;
+import com.netflix.zuul.stats.monitoring.SpectatorUtils;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
