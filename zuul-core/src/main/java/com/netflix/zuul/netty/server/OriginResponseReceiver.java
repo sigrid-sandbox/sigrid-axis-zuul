@@ -27,7 +27,7 @@ import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.netty.ChannelUtils;
 import com.netflix.zuul.netty.ZuulToNettyHttpHeaders;
 import com.netflix.zuul.netty.connectionpool.OriginConnectException;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.PassportState;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;

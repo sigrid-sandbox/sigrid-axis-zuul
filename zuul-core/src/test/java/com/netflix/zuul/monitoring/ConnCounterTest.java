@@ -32,7 +32,7 @@ import com.netflix.spectator.api.Measurement;
 import com.netflix.spectator.api.Registry;
 import com.netflix.spectator.api.Timer;
 import com.netflix.spectator.api.patterns.PolledMeter;
-import com.netflix.zuul.Attrs;
+import com.netflix.netty.common.attrs.Attrs;
 import com.netflix.zuul.netty.server.Server;
 import io.netty.channel.DefaultChannelId;
 import io.netty.channel.embedded.EmbeddedChannel;

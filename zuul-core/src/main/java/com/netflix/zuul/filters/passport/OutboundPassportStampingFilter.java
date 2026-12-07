@@ -19,7 +19,7 @@ package com.netflix.zuul.filters.passport;
 import com.netflix.zuul.Filter;
 import com.netflix.zuul.filters.FilterType;
 import com.netflix.zuul.message.http.HttpResponseMessage;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.PassportState;
 
 /**
  * Created by saroskar on 3/14/17.

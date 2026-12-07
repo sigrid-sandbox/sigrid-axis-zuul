@@ -23,7 +23,7 @@ import com.netflix.netty.common.SourceAddressChannelHandler;
 import com.netflix.spectator.api.Counter;
 import com.netflix.spectator.api.DefaultRegistry;
 import com.netflix.spectator.api.Registry;
-import com.netflix.zuul.Attrs;
+import com.netflix.netty.common.attrs.Attrs;
 import com.netflix.zuul.netty.server.Server;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufUtil;

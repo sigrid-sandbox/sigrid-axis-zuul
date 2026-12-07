@@ -36,7 +36,7 @@ import com.netflix.zuul.discovery.DynamicServerResolver;
 import com.netflix.zuul.discovery.NonDiscoveryServer;
 import com.netflix.zuul.netty.server.Server;
 import com.netflix.zuul.origins.OriginName;
-import com.netflix.zuul.passport.CurrentPassport;
+import com.netflix.netty.common.passport.CurrentPassport;
 import io.netty.channel.DefaultEventLoop;
 import io.netty.channel.EventLoop;
 import io.netty.channel.embedded.EmbeddedChannel;

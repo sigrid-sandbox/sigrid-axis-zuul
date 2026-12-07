@@ -19,6 +19,7 @@ package com.netflix.zuul;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.netflix.netty.common.attrs.Attrs;
 import org.junit.jupiter.api.Test;
 
 class AttrsTest {

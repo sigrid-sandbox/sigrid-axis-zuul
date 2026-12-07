@@ -16,8 +16,8 @@
 
 package com.netflix.zuul.netty.insights;
 
-import com.netflix.zuul.passport.CurrentPassport;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.CurrentPassport;
+import com.netflix.netty.common.passport.PassportState;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.GenericFutureListener;
 

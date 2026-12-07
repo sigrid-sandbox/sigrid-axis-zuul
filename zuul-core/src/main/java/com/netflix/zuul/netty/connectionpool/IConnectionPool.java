@@ -16,7 +16,7 @@
 
 package com.netflix.zuul.netty.connectionpool;
 
-import com.netflix.zuul.passport.CurrentPassport;
+import com.netflix.netty.common.passport.CurrentPassport;
 import io.netty.channel.EventLoop;
 import io.netty.util.concurrent.Promise;
 import java.net.InetAddress;

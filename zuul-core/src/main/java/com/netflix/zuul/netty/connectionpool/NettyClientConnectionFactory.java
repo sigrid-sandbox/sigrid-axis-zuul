@@ -18,7 +18,7 @@ package com.netflix.zuul.netty.connectionpool;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.netflix.zuul.netty.server.Server;
-import com.netflix.zuul.passport.CurrentPassport;
+import com.netflix.netty.common.passport.CurrentPassport;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;

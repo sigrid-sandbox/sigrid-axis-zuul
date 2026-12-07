@@ -16,7 +16,7 @@
 
 package com.netflix.netty.common;
 
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.PassportState;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelOutboundHandlerAdapter;

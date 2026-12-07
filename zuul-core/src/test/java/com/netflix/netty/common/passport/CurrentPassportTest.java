@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.passport;
+package com.netflix.netty.common.passport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

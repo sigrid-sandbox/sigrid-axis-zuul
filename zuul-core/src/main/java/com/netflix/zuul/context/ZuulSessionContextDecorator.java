@@ -21,7 +21,7 @@ import com.netflix.util.UUIDFactory;
 import com.netflix.util.concurrent.ConcurrentUUIDFactory;
 import com.netflix.zuul.niws.RequestAttempts;
 import com.netflix.zuul.origins.OriginManager;
-import com.netflix.zuul.passport.CurrentPassport;
+import com.netflix.netty.common.passport.CurrentPassport;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import jakarta.inject.Inject;

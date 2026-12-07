@@ -19,12 +19,13 @@ package com.netflix.zuul.netty.filter;
 import com.netflix.netty.common.ByteBufUtil;
 import com.netflix.spectator.api.Registry;
 import com.netflix.zuul.FilterUsageNotifier;
+import com.netflix.zuul.context.CommonContextKeys;
 import com.netflix.zuul.filters.ZuulFilter;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
-import com.netflix.zuul.passport.CurrentPassport;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.CurrentPassport;
+import com.netflix.netty.common.passport.PassportState;
 import io.netty.handler.codec.http.HttpContent;
 import io.netty.util.ReferenceCountUtil;
 import io.perfmark.PerfMark;
@@ -203,7 +204,7 @@ public class ZuulFilterChainRunner<T extends ZuulMessage> extends BaseZuulFilter
     }
 
     private void addBufferingPassportState(T inMesg) {
-        CurrentPassport passport = CurrentPassport.fromSessionContext(inMesg.getContext());
+        CurrentPassport passport = inMesg.getContext().get(CommonContextKeys.PASSPORT);
         if (inMesg.hasCompleteBody()) {
             addBufferingEndState(inMesg, passport);
             return;

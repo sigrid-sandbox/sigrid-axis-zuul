@@ -59,7 +59,7 @@ import com.netflix.zuul.netty.insights.PassportStateHttpServerHandler;
 import com.netflix.zuul.netty.insights.ServerStateHandler;
 import com.netflix.zuul.netty.server.ssl.SslHandshakeInfoHandler;
 import com.netflix.zuul.netty.timeouts.HttpHeadersTimeoutHandler;
-import com.netflix.zuul.passport.PassportState;
+import com.netflix.netty.common.passport.PassportState;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelInitializer;
