@@ -29,6 +29,7 @@ import com.netflix.zuul.exception.OutboundException;
 import com.netflix.zuul.netty.connectionpool.OriginConnectException;
 import io.netty.handler.timeout.ReadTimeoutException;
 import java.net.InetAddress;
+import java.util.List;
 import java.util.Locale;
 import javax.net.ssl.SSLHandshakeException;
 
@@ -39,6 +40,11 @@ import javax.net.ssl.SSLHandshakeException;
  */
 public class RequestAttempt {
     private static final ObjectMapper JACKSON_MAPPER = new ObjectMapper();
+    private static final List<ExceptionMapper> EXCEPTION_MAPPERS = List.of(
+            RequestAttempt::applyReadTimeoutException,
+            RequestAttempt::applyOriginConnectException,
+            RequestAttempt::applyOutboundException,
+            RequestAttempt::applySslHandshakeException);
 
     private int attempt;
     private int status;
@@ -303,51 +309,89 @@ public class RequestAttempt {
     }
 
     public void setException(Throwable t) {
-        if (t != null) {
-            if (t instanceof ReadTimeoutException) {
-                error = "READ_TIMEOUT";
-                exceptionType = t.getClass().getSimpleName();
-            } else if (t instanceof OriginConnectException oce) {
-                if (oce.getErrorType() != null) {
-                    error = oce.getErrorType().toString();
-                } else {
-                    error = "ORIGIN_CONNECT_ERROR";
-                }
+        if (t == null) {
+            return;
+        }
 
-                Throwable oceCause = oce.getCause();
-
-                // unwrap ssl handshake exceptions to emit the underlying handshake failure causes
-                if (oceCause instanceof SSLHandshakeException sslHandshakeException
-                        && sslHandshakeException.getCause() != null) {
-                    oceCause = sslHandshakeException.getCause();
-                }
-
-                if (oceCause != null) {
-                    exceptionType = oce.getCause().getClass().getSimpleName();
-                    cause = oceCause.getMessage();
-                } else {
-                    exceptionType = oce.getClass().getSimpleName();
-                }
-
-            } else if (t instanceof OutboundException obe) {
-                error = obe.getOutboundErrorType().toString();
-                exceptionType = OutboundException.class.getSimpleName();
-            } else if (t instanceof SSLHandshakeException) {
-                error = t.getMessage();
-                exceptionType = t.getClass().getSimpleName();
-                cause = t.getCause().getMessage();
-            } else {
-                error = t.getMessage();
-                exceptionType = t.getClass().getSimpleName();
-
-                // for unexpected exceptions, just capture the first line of the stacktrace
-                // otherwise we risk large stacktraces in memory and metrics systems
-                StackTraceElement[] stackTraceElements = t.getStackTrace();
-                if (stackTraceElements.length > 0) {
-                    cause = stackTraceElements[0].toString();
-                }
+        for (ExceptionMapper mapper : EXCEPTION_MAPPERS) {
+            if (mapper.apply(this, t)) {
+                return;
             }
         }
+
+        applyUnexpectedException(t);
+    }
+
+    private boolean applyReadTimeoutException(Throwable t) {
+        if (!(t instanceof ReadTimeoutException)) {
+            return false;
+        }
+        error = "READ_TIMEOUT";
+        exceptionType = t.getClass().getSimpleName();
+        return true;
+    }
+
+    private boolean applyOriginConnectException(Throwable t) {
+        if (!(t instanceof OriginConnectException oce)) {
+            return false;
+        }
+        if (oce.getErrorType() != null) {
+            error = oce.getErrorType().toString();
+        } else {
+            error = "ORIGIN_CONNECT_ERROR";
+        }
+        applyOriginConnectCause(oce);
+        return true;
+    }
+
+    private void applyOriginConnectCause(OriginConnectException oce) {
+        Throwable sourceCause = oce.getCause();
+        Throwable reportedCause = sourceCause;
+        if (reportedCause instanceof SSLHandshakeException sslHandshakeException
+                && sslHandshakeException.getCause() != null) {
+            reportedCause = sslHandshakeException.getCause();
+        }
+        if (reportedCause == null) {
+            exceptionType = oce.getClass().getSimpleName();
+            return;
+        }
+        exceptionType = sourceCause.getClass().getSimpleName();
+        cause = reportedCause.getMessage();
+    }
+
+    private boolean applyOutboundException(Throwable t) {
+        if (!(t instanceof OutboundException obe)) {
+            return false;
+        }
+        error = obe.getOutboundErrorType().toString();
+        exceptionType = OutboundException.class.getSimpleName();
+        return true;
+    }
+
+    private boolean applySslHandshakeException(Throwable t) {
+        if (!(t instanceof SSLHandshakeException)) {
+            return false;
+        }
+        error = t.getMessage();
+        exceptionType = t.getClass().getSimpleName();
+        cause = t.getCause().getMessage();
+        return true;
+    }
+
+    private void applyUnexpectedException(Throwable t) {
+        error = t.getMessage();
+        exceptionType = t.getClass().getSimpleName();
+
+        // for unexpected exceptions, just capture the first line of the stacktrace
+        // otherwise we risk large stacktraces in memory and metrics systems
+        StackTraceElement[] stackTraceElements = t.getStackTrace();
+        if (stackTraceElements.length > 0) {
+            cause = stackTraceElements[0].toString();
+        }
+    }
+
+    private interface ExceptionMapper {
+        boolean apply(RequestAttempt requestAttempt, Throwable throwable);
     }
 
     public void setMaxRetries(int maxRetries) {
