@@ -33,6 +33,7 @@ import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpRequestMessageImpl;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.netty.ChannelUtils;
+import com.netflix.zuul.netty.ZuulChannelAttributes;
 import com.netflix.zuul.netty.server.http2.Http2OrHttpHandler;
 import com.netflix.zuul.netty.server.ssl.SslHandshakeInfoHandler;
 import com.netflix.netty.common.passport.CurrentPassport;
@@ -83,10 +84,10 @@ import org.slf4j.LoggerFactory;
  */
 public class ClientRequestReceiver extends ChannelDuplexHandler {
 
-    public static final AttributeKey<HttpRequestMessage> ATTR_ZUUL_REQ = AttributeKey.newInstance("_zuul_request");
-    public static final AttributeKey<HttpResponseMessage> ATTR_ZUUL_RESP = AttributeKey.newInstance("_zuul_response");
+    public static final AttributeKey<HttpRequestMessage> ATTR_ZUUL_REQ = ZuulChannelAttributes.ATTR_ZUUL_REQ;
+    public static final AttributeKey<HttpResponseMessage> ATTR_ZUUL_RESP = ZuulChannelAttributes.ATTR_ZUUL_RESP;
     public static final AttributeKey<Boolean> ATTR_LAST_CONTENT_RECEIVED =
-            AttributeKey.newInstance("_last_content_received");
+            ZuulChannelAttributes.ATTR_LAST_CONTENT_RECEIVED;
 
     private static final Logger LOG = LoggerFactory.getLogger(ClientRequestReceiver.class);
     private static final String SCHEME_HTTP = "http";
@@ -102,16 +103,15 @@ public class ClientRequestReceiver extends ChannelDuplexHandler {
     }
 
     public static HttpRequestMessage getRequestFromChannel(Channel ch) {
-        return ch.attr(ATTR_ZUUL_REQ).get();
+        return ZuulChannelAttributes.getRequestFromChannel(ch);
     }
 
     public static HttpResponseMessage getResponseFromChannel(Channel ch) {
-        return ch.attr(ATTR_ZUUL_RESP).get();
+        return ZuulChannelAttributes.getResponseFromChannel(ch);
     }
 
     public static boolean isLastContentReceivedForChannel(Channel ch) {
-        Boolean value = ch.attr(ATTR_LAST_CONTENT_RECEIVED).get();
-        return value == null ? false : value;
+        return ZuulChannelAttributes.isLastContentReceivedForChannel(ch);
     }
 
     @Override
