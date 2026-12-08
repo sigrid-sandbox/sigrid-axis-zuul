@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.filters.endpoint;
+package com.netflix.zuul.netty.filter;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Strings;
@@ -53,7 +53,6 @@ import com.netflix.zuul.netty.connectionpool.ClientTimeoutHandler;
 import com.netflix.zuul.netty.connectionpool.DefaultOriginChannelInitializer;
 import com.netflix.zuul.netty.connectionpool.PooledConnection;
 import com.netflix.zuul.netty.connectionpool.RequestStat;
-import com.netflix.zuul.netty.filter.FilterRunner;
 import com.netflix.zuul.netty.MethodBinding;
 import com.netflix.zuul.netty.server.ClientRequestReceiver;
 import com.netflix.zuul.netty.server.OriginResponseReceiver;
@@ -103,6 +102,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.netflix.zuul.filters.endpoint.EndpointLifecycle;
 
 /**
  * Not thread safe! New instance of this class is created per HTTP/1.1 request proxied to the origin but NOT for each
