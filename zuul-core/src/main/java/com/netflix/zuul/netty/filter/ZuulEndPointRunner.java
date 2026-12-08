@@ -29,7 +29,6 @@ import com.netflix.zuul.filters.FilterType;
 import com.netflix.zuul.filters.SyncZuulFilterAdapter;
 import com.netflix.zuul.filters.ZuulFilter;
 import com.netflix.zuul.filters.endpoint.EndpointLifecycle;
-import com.netflix.zuul.filters.endpoint.ProxyEndpoint;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
@@ -55,7 +54,7 @@ public class ZuulEndPointRunner extends BaseZuulFilterRunner<HttpRequestMessage,
     private final FilterLoader filterLoader;
 
     private static final Logger logger = LoggerFactory.getLogger(ZuulEndPointRunner.class);
-    public static final String PROXY_ENDPOINT_FILTER_NAME = ProxyEndpoint.class.getCanonicalName();
+    public static final String PROXY_ENDPOINT_FILTER_NAME = "com.netflix.zuul.filters.endpoint.ProxyEndpoint";
     public static final DynamicStringProperty DEFAULT_ERROR_ENDPOINT =
             new DynamicStringProperty("zuul.filters.error.default", "endpoint.ErrorResponse");
 
