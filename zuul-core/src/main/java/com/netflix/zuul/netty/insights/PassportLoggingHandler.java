@@ -26,7 +26,7 @@ import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.monitoring.ConnCounter;
 import com.netflix.zuul.netty.ChannelUtils;
-import com.netflix.zuul.netty.server.ClientRequestReceiver;
+import com.netflix.zuul.netty.ZuulChannelAttributes;
 import com.netflix.zuul.niws.RequestAttempts;
 import com.netflix.netty.common.passport.CurrentPassport;
 import com.netflix.netty.common.passport.PassportState;
@@ -171,8 +171,8 @@ public class PassportLoggingHandler extends ChannelInboundHandlerAdapter {
         private PassportLogContext(Channel channel) {
             this.channel = channel;
             this.passport = CurrentPassport.fromChannel(channel);
-            this.request = ClientRequestReceiver.getRequestFromChannel(channel);
-            this.response = ClientRequestReceiver.getResponseFromChannel(channel);
+            this.request = ZuulChannelAttributes.getRequestFromChannel(channel);
+            this.response = ZuulChannelAttributes.getResponseFromChannel(channel);
             this.ctx = request == null ? null : request.getContext();
             this.topLevelRequestId = getRequestId(channel, ctx);
         }
