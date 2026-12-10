@@ -14,20 +14,18 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.netty.server;
+package com.netflix.zuul.netty;
 
 import com.netflix.netty.common.HttpLifecycleChannelHandler.CompleteEvent;
 import com.netflix.netty.common.HttpLifecycleChannelHandler.CompleteReason;
+import com.netflix.netty.common.passport.PassportState;
 import com.netflix.zuul.exception.OutboundErrorType;
 import com.netflix.zuul.exception.OutboundException;
 import com.netflix.zuul.exception.ZuulException;
 import com.netflix.zuul.netty.filter.ProxyEndpoint;
 import com.netflix.zuul.message.http.HttpQueryParams;
 import com.netflix.zuul.message.http.HttpRequestMessage;
-import com.netflix.zuul.netty.ChannelUtils;
-import com.netflix.zuul.netty.ZuulToNettyHttpHeaders;
 import com.netflix.zuul.netty.connectionpool.OriginConnectException;
-import com.netflix.netty.common.passport.PassportState;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPromise;
