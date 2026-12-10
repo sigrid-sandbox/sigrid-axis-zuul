@@ -129,44 +129,68 @@ public class RequestAttempt {
         this.attempt = attemptNumber;
         this.readTimeout = readTimeout;
 
-        if (server != null && !server.equals(DiscoveryResult.EMPTY)) {
-            this.host = server.getHost();
-            this.port = server.getPort();
-            this.availabilityZone = server.getZone();
+        applyServer(server);
+        applyServerAddress(serverAddr);
+        applyConnectTimeout(clientConfig);
+    }
 
-            if (server.isDiscoveryEnabled()) {
-                this.app = server.getAppName().toLowerCase(Locale.ROOT);
-                this.asg = server.getASGName();
-                this.instanceId = server.getServerId();
-                this.host = server.getHost();
-                this.port = server.getPort();
-                this.vip = server.getTarget();
-                this.availabilityZone = server.getAvailabilityZone();
+    private RequestAttempt() {}
 
-            } else {
-                SimpleMetaInfo metaInfo = server.getMetaInfo();
-                if (metaInfo != null) {
-                    this.asg = metaInfo.getServerGroup();
-                    this.vip = metaInfo.getServiceIdForDiscovery();
-                    this.instanceId = metaInfo.getInstanceId();
-                }
-            }
-            // HACK - get region by just removing the last char from zone.
-            if (availabilityZone != null && availabilityZone.length() > 0) {
-                region = availabilityZone.substring(0, availabilityZone.length() - 1);
-            }
+    private void applyServer(DiscoveryResult server) {
+        if (server == null || server.equals(DiscoveryResult.EMPTY)) {
+            return;
         }
 
+        this.host = server.getHost();
+        this.port = server.getPort();
+        this.availabilityZone = server.getZone();
+
+        if (server.isDiscoveryEnabled()) {
+            applyDiscoveryEnabledServer(server);
+        } else {
+            applyServerMetaInfo(server);
+        }
+        applyRegionFromAvailabilityZone();
+    }
+
+    private void applyDiscoveryEnabledServer(DiscoveryResult server) {
+        this.app = server.getAppName().toLowerCase(Locale.ROOT);
+        this.asg = server.getASGName();
+        this.instanceId = server.getServerId();
+        this.host = server.getHost();
+        this.port = server.getPort();
+        this.vip = server.getTarget();
+        this.availabilityZone = server.getAvailabilityZone();
+    }
+
+    private void applyServerMetaInfo(DiscoveryResult server) {
+        SimpleMetaInfo metaInfo = server.getMetaInfo();
+        if (metaInfo == null) {
+            return;
+        }
+        this.asg = metaInfo.getServerGroup();
+        this.vip = metaInfo.getServiceIdForDiscovery();
+        this.instanceId = metaInfo.getInstanceId();
+    }
+
+    private void applyRegionFromAvailabilityZone() {
+        // HACK - get region by just removing the last char from zone.
+        if (availabilityZone != null && availabilityZone.length() > 0) {
+            region = availabilityZone.substring(0, availabilityZone.length() - 1);
+        }
+    }
+
+    private void applyServerAddress(InetAddress serverAddr) {
         if (serverAddr != null) {
             ipAddress = serverAddr.getHostAddress();
         }
+    }
 
+    private void applyConnectTimeout(IClientConfig clientConfig) {
         if (clientConfig != null) {
             this.connectTimeout = clientConfig.get(IClientConfigKey.Keys.ConnectTimeout);
         }
     }
-
-    private RequestAttempt() {}
 
     public void complete(int responseStatus, long durationMs, Throwable exception) {
         if (responseStatus > -1) {
