@@ -26,107 +26,131 @@ import org.bouncycastle.tls.TlsServerProtocol;
 public class TlsPskServerProtocol extends TlsServerProtocol {
 
     public SSLSession getSSLSession() {
-        return new SSLSession() {
-            @Override
-            public byte[] getId() {
-                return tlsSession.getSessionID();
-            }
+        return new PskSslSession(this);
+    }
 
-            @Override
-            public SSLSessionContext getSessionContext() {
-                return null;
-            }
+    private byte[] getIdBytes() {
+        return tlsSession.getSessionID();
+    }
 
-            @Override
-            public long getCreationTime() {
-                return 0;
-            }
+    private boolean isSessionValid() {
+        return !isClosed();
+    }
 
-            @Override
-            public long getLastAccessedTime() {
-                return 0;
-            }
+    private String getPskCipherSuite() {
+        return TlsPskHandler.SUPPORTED_TLS_PSK_CIPHER_SUITE_MAP.get(
+                getContext().getSecurityParameters().getCipherSuite());
+    }
 
-            @Override
-            public void invalidate() {}
+    private String getTlsProtocol() {
+        return getContext().getServerVersion().getName();
+    }
 
-            @Override
-            public boolean isValid() {
-                return !isClosed();
-            }
+    private static final class PskSslSession implements SSLSession {
+        private final TlsPskServerProtocol protocol;
 
-            @Override
-            public void putValue(String name, Object value) {}
+        private PskSslSession(TlsPskServerProtocol protocol) {
+            this.protocol = protocol;
+        }
 
-            @Override
-            public Object getValue(String name) {
-                return null;
-            }
+        @Override
+        public byte[] getId() {
+            return protocol.getIdBytes();
+        }
 
-            @Override
-            public void removeValue(String name) {}
+        @Override
+        public SSLSessionContext getSessionContext() {
+            return null;
+        }
 
-            @Override
-            public String[] getValueNames() {
-                return new String[0];
-            }
+        @Override
+        public long getCreationTime() {
+            return 0;
+        }
 
-            @Override
-            public Certificate[] getPeerCertificates() {
-                return new Certificate[0];
-            }
+        @Override
+        public long getLastAccessedTime() {
+            return 0;
+        }
 
-            @Override
-            public Certificate[] getLocalCertificates() {
-                return new Certificate[0];
-            }
+        @Override
+        public void invalidate() {}
 
-            @Override
-            @SuppressWarnings("removal")
-            public X509Certificate[] getPeerCertificateChain() {
-                return new X509Certificate[0];
-            }
+        @Override
+        public boolean isValid() {
+            return protocol.isSessionValid();
+        }
 
-            @Override
-            public Principal getPeerPrincipal() {
-                return null;
-            }
+        @Override
+        public void putValue(String name, Object value) {}
 
-            @Override
-            public Principal getLocalPrincipal() {
-                return null;
-            }
+        @Override
+        public Object getValue(String name) {
+            return null;
+        }
 
-            @Override
-            public String getCipherSuite() {
-                return TlsPskHandler.SUPPORTED_TLS_PSK_CIPHER_SUITE_MAP.get(
-                        getContext().getSecurityParameters().getCipherSuite());
-            }
+        @Override
+        public void removeValue(String name) {}
 
-            @Override
-            public String getProtocol() {
-                return getContext().getServerVersion().getName();
-            }
+        @Override
+        public String[] getValueNames() {
+            return new String[0];
+        }
 
-            @Override
-            public String getPeerHost() {
-                return null;
-            }
+        @Override
+        public Certificate[] getPeerCertificates() {
+            return new Certificate[0];
+        }
 
-            @Override
-            public int getPeerPort() {
-                return 0;
-            }
+        @Override
+        public Certificate[] getLocalCertificates() {
+            return new Certificate[0];
+        }
 
-            @Override
-            public int getPacketBufferSize() {
-                return 0;
-            }
+        @Override
+        @SuppressWarnings("removal")
+        public X509Certificate[] getPeerCertificateChain() {
+            return new X509Certificate[0];
+        }
 
-            @Override
-            public int getApplicationBufferSize() {
-                return 0;
-            }
-        };
+        @Override
+        public Principal getPeerPrincipal() {
+            return null;
+        }
+
+        @Override
+        public Principal getLocalPrincipal() {
+            return null;
+        }
+
+        @Override
+        public String getCipherSuite() {
+            return protocol.getPskCipherSuite();
+        }
+
+        @Override
+        public String getProtocol() {
+            return protocol.getTlsProtocol();
+        }
+
+        @Override
+        public String getPeerHost() {
+            return null;
+        }
+
+        @Override
+        public int getPeerPort() {
+            return 0;
+        }
+
+        @Override
+        public int getPacketBufferSize() {
+            return 0;
+        }
+
+        @Override
+        public int getApplicationBufferSize() {
+            return 0;
+        }
     }
 }
