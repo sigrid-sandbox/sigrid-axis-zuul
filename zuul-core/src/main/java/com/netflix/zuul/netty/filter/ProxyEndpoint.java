@@ -981,85 +981,118 @@ public class ProxyEndpoint extends SyncZuulFilterAdapter<HttpRequestMessage, Htt
     }
 
     protected void handleOriginNonSuccessResponse(HttpResponse originResponse, DiscoveryResult chosenServer) {
-        int respStatus = originResponse.status().code();
-        OutboundException obe;
-        StatusCategory statusCategory;
-        ClientException.ErrorType niwsErrorType;
+        OriginFailureDetails failure = createOriginFailureDetails(originResponse.status().code());
+        completeCurrentRequestAttempt(originResponse.status().code(), failure.outboundException);
 
-        if (respStatus == 503) {
-            statusCategory = ZuulStatusCategory.FAILURE_ORIGIN_THROTTLED;
-            niwsErrorType = ClientException.ErrorType.SERVER_THROTTLED;
-            obe = new OutboundException(OutboundErrorType.SERVICE_UNAVAILABLE, requestAttempts);
-            if (currentRequestStat != null) {
-                currentRequestStat.updateWithHttpStatusCode(respStatus);
-                currentRequestStat.serviceUnavailable();
-            }
+        // Flag this error with the ExecutionListener.
+        origin.onRequestExceptionWithServer(
+                zuulRequest, chosenServer, attemptNum, new ClientException(failure.niwsErrorType));
+
+        boolean retryable5xxResponse = isRetryable5xxResponse(zuulRequest, originResponse);
+        adjustRetryPolicyForRetryableResponse(originResponse, retryable5xxResponse);
+
+        if (retryable5xxResponse && isBelowRetryLimit()) {
+            retryOriginRequest(originResponse);
         } else {
-            statusCategory = ZuulStatusCategory.FAILURE_ORIGIN;
-            niwsErrorType = ClientException.ErrorType.GENERAL;
-            obe = new OutboundException(OutboundErrorType.ERROR_STATUS_RESPONSE, requestAttempts);
-            if (currentRequestStat != null) {
-                currentRequestStat.updateWithHttpStatusCode(respStatus);
+            sendOriginFailureToClient(originResponse, failure);
+        }
+    }
+
+    private OriginFailureDetails createOriginFailureDetails(int respStatus) {
+        StatusCategory statusCategory =
+                respStatus == 503 ? ZuulStatusCategory.FAILURE_ORIGIN_THROTTLED : ZuulStatusCategory.FAILURE_ORIGIN;
+        ClientException.ErrorType niwsErrorType =
+                respStatus == 503 ? ClientException.ErrorType.SERVER_THROTTLED : ClientException.ErrorType.GENERAL;
+        OutboundErrorType outboundErrorType =
+                respStatus == 503
+                        ? OutboundErrorType.SERVICE_UNAVAILABLE
+                        : OutboundErrorType.ERROR_STATUS_RESPONSE;
+        updateCurrentRequestStatForOriginFailure(respStatus);
+        OutboundException outboundException = new OutboundException(outboundErrorType, requestAttempts);
+        outboundException.setStatusCode(respStatus);
+        return new OriginFailureDetails(statusCategory, niwsErrorType, outboundException);
+    }
+
+    private void updateCurrentRequestStatForOriginFailure(int respStatus) {
+        if (currentRequestStat != null) {
+            currentRequestStat.updateWithHttpStatusCode(respStatus);
+            if (respStatus == 503) {
+                currentRequestStat.serviceUnavailable();
+            } else {
                 currentRequestStat.generalError();
             }
         }
-        obe.setStatusCode(respStatus);
+    }
 
-        long duration = 0;
-        if (currentRequestStat != null) {
-            duration = currentRequestStat.duration();
-        }
-
+    private void completeCurrentRequestAttempt(int respStatus, OutboundException obe) {
         if (currentRequestAttempt != null) {
+            long duration = currentRequestStat == null ? 0 : currentRequestStat.duration();
             currentRequestAttempt.complete(respStatus, duration, obe);
         }
+    }
 
-        // Flag this error with the ExecutionListener.
-        origin.onRequestExceptionWithServer(zuulRequest, chosenServer, attemptNum, new ClientException(niwsErrorType));
-
-        boolean retryable5xxResponse = isRetryable5xxResponse(zuulRequest, originResponse);
+    private void adjustRetryPolicyForRetryableResponse(HttpResponse originResponse, boolean retryable5xxResponse) {
         if (retryable5xxResponse) {
             origin.originRetryPolicyAdjustmentIfNeeded(zuulRequest, originResponse);
             origin.adjustRetryPolicyIfNeeded(zuulRequest);
         }
+    }
 
-        if (retryable5xxResponse && isBelowRetryLimit()) {
-            logger.debug(
-                    "Retrying: status={}, attemptNum={}, maxRetries={}, startedSendingResponseToClient={},"
-                            + " hasCompleteBody={}, method={}",
-                    respStatus,
-                    attemptNum,
-                    origin.getMaxRetriesForRequest(context),
-                    startedSendingResponseToClient,
-                    zuulRequest.hasCompleteBody(),
-                    zuulRequest.getMethod());
-            // detach from current origin.
-            ByteBufUtil.touch(originResponse, "ProxyEndpoint handling non-success retry, request: ", zuulRequest);
-            unlinkFromOrigin();
-            releasePartialResponse(originResponse);
+    private void retryOriginRequest(HttpResponse originResponse) {
+        int respStatus = originResponse.status().code();
+        logger.debug(
+                "Retrying: status={}, attemptNum={}, maxRetries={}, startedSendingResponseToClient={},"
+                        + " hasCompleteBody={}, method={}",
+                respStatus,
+                attemptNum,
+                origin.getMaxRetriesForRequest(context),
+                startedSendingResponseToClient,
+                zuulRequest.hasCompleteBody(),
+                zuulRequest.getMethod());
+        // detach from current origin.
+        ByteBufUtil.touch(originResponse, "ProxyEndpoint handling non-success retry, request: ", zuulRequest);
+        unlinkFromOrigin();
+        releasePartialResponse(originResponse);
 
-            // ensure body reader indexes are reset so retry is able to access the body buffer
-            // otherwise when the body is read by netty (in writeBufferedBodyContent) the body will appear empty
-            zuulRequest.resetBodyReader();
+        // ensure body reader indexes are reset so retry is able to access the body buffer
+        // otherwise when the body is read by netty (in writeBufferedBodyContent) the body will appear empty
+        zuulRequest.resetBodyReader();
 
-            // retry request with different origin
-            passport.add(PassportState.ORIGIN_RETRY_START);
-            proxyRequestToOrigin();
-        } else {
-            SessionContext zuulCtx = context;
-            logger.info(
-                    "Sending error to client: status={}, attemptNum={}, maxRetries={},"
-                            + " startedSendingResponseToClient={}, hasCompleteBody={}, method={}",
-                    respStatus,
-                    attemptNum,
-                    origin.getMaxRetriesForRequest(zuulCtx),
-                    startedSendingResponseToClient,
-                    zuulRequest.hasCompleteBody(),
-                    zuulRequest.getMethod());
-            // This is a final response after all retries that will go to the client
-            ByteBufUtil.touch(originResponse, "ProxyEndpoint handling non-success response, request: ", zuulRequest);
-            zuulResponse = buildZuulHttpResponse(originResponse, statusCategory, obe);
-            invokeNext(zuulResponse);
+        // retry request with different origin
+        passport.add(PassportState.ORIGIN_RETRY_START);
+        proxyRequestToOrigin();
+    }
+
+    private void sendOriginFailureToClient(HttpResponse originResponse, OriginFailureDetails failure) {
+        int respStatus = originResponse.status().code();
+        SessionContext zuulCtx = context;
+        logger.info(
+                "Sending error to client: status={}, attemptNum={}, maxRetries={},"
+                        + " startedSendingResponseToClient={}, hasCompleteBody={}, method={}",
+                respStatus,
+                attemptNum,
+                origin.getMaxRetriesForRequest(zuulCtx),
+                startedSendingResponseToClient,
+                zuulRequest.hasCompleteBody(),
+                zuulRequest.getMethod());
+        // This is a final response after all retries that will go to the client
+        ByteBufUtil.touch(originResponse, "ProxyEndpoint handling non-success response, request: ", zuulRequest);
+        zuulResponse = buildZuulHttpResponse(originResponse, failure.statusCategory, failure.outboundException);
+        invokeNext(zuulResponse);
+    }
+
+    private static final class OriginFailureDetails {
+        private final StatusCategory statusCategory;
+        private final ClientException.ErrorType niwsErrorType;
+        private final OutboundException outboundException;
+
+        private OriginFailureDetails(
+                StatusCategory statusCategory,
+                ClientException.ErrorType niwsErrorType,
+                OutboundException outboundException) {
+            this.statusCategory = statusCategory;
+            this.niwsErrorType = niwsErrorType;
+            this.outboundException = outboundException;
         }
     }
 
