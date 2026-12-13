@@ -40,7 +40,7 @@ import com.netflix.netty.common.passport.CurrentPassport;
 import com.netflix.netty.common.passport.PassportState;
 import com.netflix.zuul.stats.status.StatusCategoryUtils;
 import com.netflix.zuul.stats.status.ZuulStatusCategory;
-import com.netflix.zuul.util.HttpUtils;
+import com.netflix.zuul.message.http.HttpUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelDuplexHandler;

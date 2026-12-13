@@ -69,7 +69,7 @@ import com.netflix.zuul.stats.status.StatusCategory;
 import com.netflix.zuul.stats.status.StatusCategoryUtils;
 import com.netflix.zuul.stats.status.ZuulStatusCategory;
 import com.netflix.zuul.stats.monitoring.SpectatorUtils;
-import com.netflix.zuul.util.HttpUtils;
+import com.netflix.zuul.message.http.HttpUtils;
 import com.netflix.zuul.util.ProxyUtils;
 import com.netflix.zuul.util.VipUtils;
 import io.netty.buffer.ByteBuf;
