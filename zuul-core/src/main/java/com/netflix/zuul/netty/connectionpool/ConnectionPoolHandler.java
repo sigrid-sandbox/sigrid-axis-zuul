@@ -62,51 +62,77 @@ public class ConnectionPoolHandler extends ChannelDuplexHandler {
         // super.userEventTriggered(ctx, evt);
 
         if (evt instanceof IdleStateEvent) {
-            // Log some info about this.
-            metrics.idleCounter().increment();
-            String msg = "Origin channel for origin - " + originName + " - idle timeout has fired. "
-                    + ChannelUtils.channelInfoForLogging(ctx.channel());
-            closeConnection(ctx, msg);
+            handleIdleStateEvent(ctx);
         } else if (evt instanceof CompleteEvent completeEvt) {
-            // The HttpLifecycleChannelHandler instance will fire this event when either a response has finished being
-            // written, or
-            // the channel is no longer active or disconnected.
-            // Return the connection to pool.
-            CompleteReason reason = completeEvt.getReason();
-            if (reason == CompleteReason.SESSION_COMPLETE) {
-                PooledConnection conn = PooledConnection.getFromChannel(ctx.channel());
-                if (conn != null) {
-                    if ("close".equalsIgnoreCase(getConnectionHeader(completeEvt))) {
-                        String msg = "Origin channel for origin - " + originName
-                                + " - completed because of expired keep-alive. "
-                                + ChannelUtils.channelInfoForLogging(ctx.channel());
-                        metrics.headerCloseCounter().increment();
-                        closeConnection(ctx, msg);
-                    } else if (isOutboundLastContentPending(ctx)) {
-                        // response arrived before zuul finished writing the request body; the
-                        // HttpClientCodec encoder is mid-body and the connection cannot be reused
-                        metrics.outboundIncompleteCounter().increment();
-                        String msg = "Origin channel for origin - " + originName
-                                + " - response completed before request body fully written, closing. "
-                                + ChannelUtils.channelInfoForLogging(ctx.channel());
-                        LOG.warn(msg);
-                        closeConnection(ctx, msg);
-                    } else {
-                        conn.setConnectionState(PooledConnection.ConnectionState.WRITE_READY);
-                        conn.release();
-                    }
-                }
-            } else {
-                String msg = "Origin channel for origin - " + originName + " - completed with reason " + reason.name()
-                        + ", " + ChannelUtils.channelInfoForLogging(ctx.channel());
-                closeConnection(ctx, msg);
-            }
+            handleCompleteEvent(ctx, completeEvt);
         } else if (evt instanceof SslCloseCompletionEvent event) {
             metrics.sslCloseCompletionCounter().increment();
             String msg = "Origin channel for origin - " + originName + " - received SslCloseCompletionEvent " + event
                     + ". " + ChannelUtils.channelInfoForLogging(ctx.channel());
             closeConnection(ctx, msg);
         }
+    }
+
+    private void handleIdleStateEvent(ChannelHandlerContext ctx) {
+        metrics.idleCounter().increment();
+        String msg = "Origin channel for origin - " + originName + " - idle timeout has fired. "
+                + ChannelUtils.channelInfoForLogging(ctx.channel());
+        closeConnection(ctx, msg);
+    }
+
+    private void handleCompleteEvent(ChannelHandlerContext ctx, CompleteEvent completeEvt) {
+        // The HttpLifecycleChannelHandler instance will fire this event when either a response has finished being
+        // written, or the channel is no longer active or disconnected. Return the connection to pool.
+        CompleteReason reason = completeEvt.getReason();
+        if (reason == CompleteReason.SESSION_COMPLETE) {
+            handleSessionComplete(ctx, completeEvt);
+            return;
+        }
+
+        String msg = "Origin channel for origin - " + originName + " - completed with reason " + reason.name() + ", "
+                + ChannelUtils.channelInfoForLogging(ctx.channel());
+        closeConnection(ctx, msg);
+    }
+
+    private void handleSessionComplete(ChannelHandlerContext ctx, CompleteEvent completeEvt) {
+        PooledConnection conn = PooledConnection.getFromChannel(ctx.channel());
+        if (conn == null) {
+            return;
+        }
+
+        if (handleExpiredKeepAlive(ctx, completeEvt) || handleOutboundPending(ctx)) {
+            return;
+        }
+        conn.setConnectionState(PooledConnection.ConnectionState.WRITE_READY);
+        conn.release();
+    }
+
+    private boolean handleExpiredKeepAlive(ChannelHandlerContext ctx, CompleteEvent completeEvt) {
+        if (!"close".equalsIgnoreCase(getConnectionHeader(completeEvt))) {
+            return false;
+        }
+
+        String msg = "Origin channel for origin - " + originName + " - completed because of expired keep-alive. "
+                + ChannelUtils.channelInfoForLogging(ctx.channel());
+        metrics.headerCloseCounter().increment();
+        closeConnection(ctx, msg);
+        return true;
+    }
+
+    private boolean handleOutboundPending(ChannelHandlerContext ctx) {
+        if (!isOutboundLastContentPending(ctx)) {
+            return false;
+        }
+
+        // response arrived before zuul finished writing the request body; the
+        // HttpClientCodec encoder is mid-body and the connection cannot be reused
+        metrics.outboundIncompleteCounter().increment();
+        String msg = "Origin channel for origin - " + originName
+                + " - response completed before request body fully written, closing. "
+                + ChannelUtils.channelInfoForLogging(ctx.channel());
+        LOG.warn(msg);
+        closeConnection(ctx, msg);
+        return true;
     }
 
     @Override
