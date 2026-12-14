@@ -19,7 +19,6 @@ package com.netflix.zuul.context;
 import com.netflix.netty.common.metrics.HttpBodySizeRecordingChannelHandler;
 import com.netflix.util.UUIDFactory;
 import com.netflix.util.concurrent.ConcurrentUUIDFactory;
-import com.netflix.zuul.niws.RequestAttempts;
 import com.netflix.zuul.origins.OriginManager;
 import com.netflix.netty.common.passport.CurrentPassport;
 import io.netty.channel.Channel;
