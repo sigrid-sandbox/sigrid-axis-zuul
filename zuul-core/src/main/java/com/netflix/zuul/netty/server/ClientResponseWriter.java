@@ -238,49 +238,72 @@ public class ClientResponseWriter extends ChannelInboundHandlerAdapter {
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         if (evt instanceof StartEvent) {
-            isHandlingRequest = true;
-            startedSendingResponseToClient = false;
-            closeConnection = false;
-            zuulResponse = null;
+            initializeRequestHandlingState();
         } else if (evt instanceof CompleteEvent completeEvent) {
-            HttpResponse response = completeEvent.getResponse();
-            if (response != null) {
-                if ("close".equalsIgnoreCase(response.headers().get("Connection"))) {
-                    closeConnection = true;
-                }
-            }
-            if (zuulResponse != null) {
-                zuulResponse.disposeBufferedBody();
-            }
-
-            // Do all the post-completion metrics and logging.
-            handleComplete(ctx.channel());
-
-            // Choose to either close the connection, or prepare it for next use.
-            CompleteReason reason = completeEvent.getReason();
-            if (reason == CompleteReason.SESSION_COMPLETE || reason == CompleteReason.INACTIVE) {
-                if (!closeConnection) {
-                    // Start reading next request over HTTP 1.1 persistent connection
-                    ctx.channel().read();
-                } else {
-                    ctx.close();
-                }
-            } else {
-                if (isHandlingRequest) {
-                    logger.debug(
-                            "Received complete event while still handling the request. With reason: {} -- {}",
-                            reason.name(),
-                            ChannelUtils.channelInfoForLogging(ctx.channel()));
-                }
-                ctx.close();
-            }
-
-            isHandlingRequest = false;
+            handleCompleteEvent(ctx, completeEvent);
         } else if (evt instanceof IdleStateEvent) {
             logger.debug("Received IdleStateEvent.");
         } else {
             logger.debug("ClientResponseWriter Received event {}", evt);
         }
+    }
+
+    private void initializeRequestHandlingState() {
+        isHandlingRequest = true;
+        startedSendingResponseToClient = false;
+        closeConnection = false;
+        zuulResponse = null;
+    }
+
+    private void handleCompleteEvent(ChannelHandlerContext ctx, CompleteEvent completeEvent) {
+        updateCloseConnectionFlag(completeEvent.getResponse());
+        disposeResponseIfPresent();
+
+        // Do all the post-completion metrics and logging.
+        handleComplete(ctx.channel());
+
+        // Choose to either close the connection, or prepare it for next use.
+        applyCompletionReason(ctx, completeEvent.getReason());
+        isHandlingRequest = false;
+    }
+
+    private void updateCloseConnectionFlag(HttpResponse response) {
+        if (response != null && "close".equalsIgnoreCase(response.headers().get("Connection"))) {
+            closeConnection = true;
+        }
+    }
+
+    private void disposeResponseIfPresent() {
+        if (zuulResponse != null) {
+            zuulResponse.disposeBufferedBody();
+        }
+    }
+
+    private void applyCompletionReason(ChannelHandlerContext ctx, CompleteReason reason) {
+        if (reason == CompleteReason.SESSION_COMPLETE || reason == CompleteReason.INACTIVE) {
+            applyReusableConnectionBehavior(ctx);
+            return;
+        }
+        applyForceCloseBehavior(ctx, reason);
+    }
+
+    private void applyReusableConnectionBehavior(ChannelHandlerContext ctx) {
+        if (!closeConnection) {
+            // Start reading next request over HTTP 1.1 persistent connection
+            ctx.channel().read();
+        } else {
+            ctx.close();
+        }
+    }
+
+    private void applyForceCloseBehavior(ChannelHandlerContext ctx, CompleteReason reason) {
+        if (isHandlingRequest) {
+            logger.debug(
+                    "Received complete event while still handling the request. With reason: {} -- {}",
+                    reason.name(),
+                    ChannelUtils.channelInfoForLogging(ctx.channel()));
+        }
+        ctx.close();
     }
 
     private void handleComplete(Channel channel) {
