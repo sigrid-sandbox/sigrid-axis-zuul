@@ -16,8 +16,8 @@
 
 package com.netflix.zuul.exception;
 
+import com.netflix.zuul.context.RequestAttempts;
 import com.netflix.zuul.niws.RequestAttempt;
-import com.netflix.zuul.niws.RequestAttempts;
 
 /**
  * Outbound Exception Decorator

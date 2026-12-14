@@ -16,12 +16,12 @@
 
 package com.netflix.zuul.netty;
 
+import com.netflix.zuul.context.RequestAttempts;
 import com.netflix.zuul.context.SessionContext;
 import com.netflix.zuul.exception.ErrorType;
 import com.netflix.zuul.exception.OutboundErrorType;
 import com.netflix.zuul.exception.OutboundException;
 import com.netflix.zuul.netty.connectionpool.OriginConnectException;
-import com.netflix.zuul.niws.RequestAttempts;
 import com.netflix.zuul.origins.OriginConcurrencyExceededException;
 import io.netty.channel.unix.Errors;
 import io.netty.handler.codec.http2.Http2Exception.HeaderListSizeException;

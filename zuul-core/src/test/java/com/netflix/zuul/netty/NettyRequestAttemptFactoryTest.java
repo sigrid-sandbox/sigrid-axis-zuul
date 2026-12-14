@@ -18,11 +18,11 @@ package com.netflix.zuul.netty;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.netflix.zuul.context.RequestAttempts;
 import com.netflix.zuul.context.SessionContext;
 import com.netflix.zuul.exception.OutboundErrorType;
 import com.netflix.zuul.exception.OutboundException;
 import com.netflix.zuul.netty.connectionpool.OriginConnectException;
-import com.netflix.zuul.niws.RequestAttempts;
 import com.netflix.zuul.origins.OriginConcurrencyExceededException;
 import com.netflix.zuul.origins.OriginName;
 import io.netty.handler.codec.http2.Http2Error;
