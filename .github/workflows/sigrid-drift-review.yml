@@ -53,6 +53,18 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ github.event.pull_request.number }}
         run: tail -n +2 "$COMMENT_FILE" | gh pr comment "$PR" --body-file -
+      # The label follows the latest result: added when drift is found, removed when a later push fixes it.
+      - name: Label architecture drift
+        env:
+          LABEL: Architecture Drift detected
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$(head -n 1 "$COMMENT_FILE")" = "DRIFT: found" ]; then
+            gh label create "$LABEL" --force
+            gh pr edit "$PR" --add-label "$LABEL"
+          else
+            gh pr edit "$PR" --remove-label "$LABEL" || true
+          fi
       # Fails the check unless no drift was found, so the autofix review can wait for this result.
       - name: Fail on drift
         run: |
