@@ -21,6 +21,7 @@ jobs:
       matrix:
         include:
           - area: maintainability
+            label: Maintainability Autofix
             constraints: >-
               Keep the change behaviour-preserving: keep log messages and their context (passport, filter name), exception handling and which object is released on error exactly as they are; do not move or rename public types, change public or protected signatures or return types, or add wrapper or alias classes; do not fix one dependency cycle by creating another.
             task: >-
@@ -29,6 +30,7 @@ jobs:
               nothing worth fixing, say so and stop without changing anything.
               Otherwise run the autofix skill on its plan.
           - area: architecture
+            label: Architecture Autofix
             constraints: >-
               Make the architecture change complete: you may move or rename types and packages across components, update every caller, extract interfaces or move shared types to break cycles, and change public signatures when that is what removes the dependency. Keep runtime behaviour identical (log messages and their context, exception handling, which object is released on error). Do not fix one dependency cycle by creating another. Prefer one coherent change over several small ones, and update affected tests so they still compile. Before committing, run a scoped ./gradlew compileJava compileTestJava.
             task: >-
@@ -38,6 +40,7 @@ jobs:
               its plan, then run the change-feedback skill for architecture on the result and state
               its verdict in the commit message body.
           - area: osh-security
+            label: OSH Security Autofix
             constraints: >-
               Keep the change behaviour-preserving: keep log messages and their context (passport, filter name), exception handling and which object is released on error exactly as they are; do not move or rename public types, change public or protected signatures or return types, or add wrapper or alias classes; do not fix one dependency cycle by creating another.
             task: >-
@@ -48,6 +51,7 @@ jobs:
       GITHUB_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
       AREA: ${{ matrix.area }}
+      LABEL: ${{ matrix.label }}
     steps:
       - name: Create axis-autofix app token
         id: app-token
@@ -145,8 +149,10 @@ jobs:
             exit 0
           fi
           git push origin "$BRANCH"
+          # The label is also the title prefix, so the pull request says which autofix produced it.
+          gh label create "$LABEL" --force
           gh pr create --head "$BRANCH" --base "${{ github.event.repository.default_branch }}" \
-            --fill
+            --fill --title "$LABEL: $(git log -1 --format=%s)" --label "$LABEL"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
