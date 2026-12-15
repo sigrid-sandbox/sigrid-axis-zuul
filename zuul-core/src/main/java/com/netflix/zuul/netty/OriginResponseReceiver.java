@@ -241,42 +241,50 @@ public class OriginResponseReceiver extends ChannelDuplexHandler {
         }
 
         if (msg instanceof HttpRequestMessage zuulReq) {
-            promise.addListener((future) -> {
-                if (!future.isSuccess()) {
-                    Throwable cause = ctx.channel()
-                            .attr(SSL_HANDSHAKE_UNSUCCESS_FROM_ORIGIN_THROWABLE)
-                            .get();
-                    if (cause != null) {
-                        // Set the specific SSL handshake error if the handlers have already caught them
-                        ctx.channel()
-                                .attr(SSL_HANDSHAKE_UNSUCCESS_FROM_ORIGIN_THROWABLE)
-                                .set(null);
-                        fireWriteError("request headers", cause, ctx);
-                        logger.debug(
-                                "SSLException is overridden by SSLHandshakeException caught in handler level. Original"
-                                        + " SSL exception message: ",
-                                future.cause());
-                    } else {
-                        fireWriteError("request headers", future.cause(), ctx);
-                    }
-                }
-            });
-
-            preWriteHook(ctx, zuulReq);
-
-            super.write(ctx, buildOriginHttpRequest(zuulReq), promise);
+            writeHttpRequestMessage(ctx, promise, zuulReq);
         } else if (msg instanceof HttpContent) {
-            promise.addListener((future) -> {
-                if (!future.isSuccess()) {
-                    fireWriteError("request content chunk", future.cause(), ctx);
-                }
-            });
-            super.write(ctx, msg, promise);
+            writeHttpContent(ctx, msg, promise);
         } else {
-            // should never happen
-            ReferenceCountUtil.release(msg);
-            throw new ZuulException("Received invalid message from client", true);
+            failOnInvalidWriteMessage(msg);
         }
+    }
+
+    private void writeHttpRequestMessage(ChannelHandlerContext ctx, ChannelPromise promise, HttpRequestMessage zuulReq)
+            throws Exception {
+        promise.addListener((future) -> {
+            if (!future.isSuccess()) {
+                Throwable cause = ctx.channel().attr(SSL_HANDSHAKE_UNSUCCESS_FROM_ORIGIN_THROWABLE).get();
+                if (cause != null) {
+                    // Set the specific SSL handshake error if the handlers have already caught them
+                    ctx.channel().attr(SSL_HANDSHAKE_UNSUCCESS_FROM_ORIGIN_THROWABLE).set(null);
+                    fireWriteError("request headers", cause, ctx);
+                    logger.debug(
+                            "SSLException is overridden by SSLHandshakeException caught in handler level. Original"
+                                    + " SSL exception message: ",
+                            future.cause());
+                } else {
+                    fireWriteError("request headers", future.cause(), ctx);
+                }
+            }
+        });
+
+        preWriteHook(ctx, zuulReq);
+        super.write(ctx, buildOriginHttpRequest(zuulReq), promise);
+    }
+
+    private void writeHttpContent(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+        promise.addListener((future) -> {
+            if (!future.isSuccess()) {
+                fireWriteError("request content chunk", future.cause(), ctx);
+            }
+        });
+        super.write(ctx, msg, promise);
+    }
+
+    private static void failOnInvalidWriteMessage(Object msg) {
+        // should never happen
+        ReferenceCountUtil.release(msg);
+        throw new ZuulException("Received invalid message from client", true);
     }
 
     /**
