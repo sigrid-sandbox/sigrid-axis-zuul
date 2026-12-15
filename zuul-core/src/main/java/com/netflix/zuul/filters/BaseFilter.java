@@ -128,7 +128,7 @@ public abstract class BaseFilter<I extends ZuulMessage, O extends ZuulMessage> i
         int limit = calculateConcurency();
         if (concurrencyProtectionEnabled.get() && (concurrentCount.get() >= limit)) {
             concurrencyRejections.increment();
-            throw new ZuulFilterConcurrencyExceededException(this, limit);
+            throw new ZuulFilterConcurrencyExceededException(filterName(), limit);
         }
         concurrentCount.incrementAndGet();
     }
