@@ -110,43 +110,55 @@ public final class SocketAddressProperty extends StringDerivedProperty<SocketAdd
 
         @Override
         public SocketAddress apply(String input) {
+            validateInput(input);
+            int equalsPosition = findEqualsPosition(input);
+            BindType bindType = toBindType(bindType(input, equalsPosition));
+            String rawAddress = input.substring(equalsPosition + 1);
+            if (bindType == BindType.UDS) {
+                return new DomainSocketAddress(rawAddress);
+            }
+
+            int port = parseInetPort(rawAddress, input);
+            return createInetAddress(bindType, port);
+        }
+
+        private void validateInput(String input) {
             if (input == null || input.isEmpty()) {
                 throw new IllegalArgumentException("Invalid address");
             }
+        }
 
+        private int findEqualsPosition(String input) {
             int equalsPosition = input.indexOf('=');
             if (equalsPosition == -1) {
                 throw new IllegalArgumentException("Invalid address " + input);
             }
-            String rawBindType = equalsPosition != 0 ? input.substring(0, equalsPosition) : BindType.ANY.name();
-            BindType bindType = BindType.valueOf(rawBindType.toUpperCase(Locale.ROOT));
-            String rawAddress = input.substring(equalsPosition + 1);
-            int port;
+            return equalsPosition;
+        }
 
-            switch (bindType) {
-                case ANY, IPV4_ANY, IPV6_ANY, ANY_LOCAL, IPV4_LOCAL, IPV6_LOCAL -> {
-                    try {
-                        port = Integer.parseInt(rawAddress);
-                    } catch (NumberFormatException e) {
-                        throw new IllegalArgumentException("Invalid Port " + input, e);
-                    }
-                }
-                case UDS -> port = -1;
+        private String bindType(String input, int equalsPosition) {
+            return equalsPosition != 0 ? input.substring(0, equalsPosition) : BindType.ANY.name();
+        }
+
+        private BindType toBindType(String rawBindType) {
+            return BindType.valueOf(rawBindType.toUpperCase(Locale.ROOT));
+        }
+
+        private SocketAddress createInetAddress(BindType bindType, int port) {
+            return switch (bindType) {
+                case ANY -> new InetSocketAddress(port);
+                case IPV4_ANY, IPV6_ANY, ANY_LOCAL, IPV4_LOCAL, IPV6_LOCAL ->
+                        new InetSocketAddress(bindType.addressSupplier.get(), port);
                 default -> throw new AssertionError("Missed cased: " + bindType);
-            }
+            };
+        }
 
-            switch (bindType) {
-                case ANY -> {
-                    return new InetSocketAddress(port);
-                }
-                case IPV4_ANY, IPV6_ANY, ANY_LOCAL, IPV4_LOCAL, IPV6_LOCAL -> {
-                    return new InetSocketAddress(bindType.addressSupplier.get(), port);
-                }
-                case UDS -> {
-                    return new DomainSocketAddress(rawAddress);
-                }
+        private int parseInetPort(String rawAddress, String input) {
+            try {
+                return Integer.parseInt(rawAddress);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Invalid Port " + input, e);
             }
-            throw new AssertionError("Missed cased: " + bindType);
         }
     }
 
