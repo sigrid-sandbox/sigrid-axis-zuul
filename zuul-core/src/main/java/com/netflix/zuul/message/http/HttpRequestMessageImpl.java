@@ -22,7 +22,7 @@ import com.netflix.config.DynamicStringProperty;
 import com.netflix.util.Pair;
 import com.netflix.zuul.context.CommonContextKeys;
 import com.netflix.zuul.context.SessionContext;
-import com.netflix.zuul.filters.ZuulFilter;
+import com.netflix.zuul.message.BodyContentProcessor;
 import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.ZuulMessageImpl;
@@ -215,7 +215,7 @@ public class HttpRequestMessageImpl implements HttpRequestMessage {
     }
 
     @Override
-    public void runBufferedBodyContentThroughFilter(ZuulFilter filter) {
+    public void runBufferedBodyContentThroughFilter(BodyContentProcessor filter) {
         message.runBufferedBodyContentThroughFilter(filter);
     }
 

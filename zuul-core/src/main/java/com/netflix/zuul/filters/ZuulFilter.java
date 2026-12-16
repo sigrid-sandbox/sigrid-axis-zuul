@@ -19,6 +19,7 @@ import com.netflix.zuul.Filter;
 import com.netflix.zuul.FilterCategory;
 import com.netflix.zuul.FilterConstraint;
 import com.netflix.zuul.exception.ZuulFilterConcurrencyExceededException;
+import com.netflix.zuul.message.BodyContentProcessor;
 import com.netflix.zuul.message.ZuulMessage;
 import io.netty.handler.codec.http.HttpContent;
 import java.util.concurrent.CompletableFuture;
@@ -31,9 +32,11 @@ import rx.Observable;
  *         Date: 10/27/11
  *         Time: 3:03 PM
  */
-public interface ZuulFilter<I extends ZuulMessage, O extends ZuulMessage> extends ShouldFilter<I> {
+public interface ZuulFilter<I extends ZuulMessage, O extends ZuulMessage>
+        extends ShouldFilter<I>, BodyContentProcessor {
     boolean isDisabled();
 
+    @Override
     String filterName();
 
     /**
@@ -164,6 +167,7 @@ public interface ZuulFilter<I extends ZuulMessage, O extends ZuulMessage> extend
     /**
      * Optionally transform HTTP content chunk received.
      */
+    @Override
     default HttpContent processContentChunk(ZuulMessage zuulMessage, HttpContent chunk) {
         return chunk;
     }
@@ -173,6 +177,7 @@ public interface ZuulFilter<I extends ZuulMessage, O extends ZuulMessage> extend
      * Given filters _generally_ do not process chunks, this allows the filter running to
      * skip processing shouldFilter for every chunk.
      */
+    @Override
     default boolean processesContentChunks() {
         return true;
     }

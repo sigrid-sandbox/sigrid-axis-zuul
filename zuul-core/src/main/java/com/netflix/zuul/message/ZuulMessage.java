@@ -17,7 +17,6 @@
 package com.netflix.zuul.message;
 
 import com.netflix.zuul.context.SessionContext;
-import com.netflix.zuul.filters.ZuulFilter;
 import io.netty.handler.codec.http.HttpContent;
 import io.netty.handler.codec.http.LastHttpContent;
 import javax.annotation.Nullable;
@@ -113,7 +112,7 @@ public interface ZuulMessage extends Cloneable {
     /**
      * Passes the body content chunks through the given filter, and sets them back into this message.
      */
-    void runBufferedBodyContentThroughFilter(ZuulFilter<?, ?> filter);
+    void runBufferedBodyContentThroughFilter(BodyContentProcessor filter);
 
     /**
      * Clears the content chunks of this body, calling {@code release()} in the process.  Users SHOULD call this method

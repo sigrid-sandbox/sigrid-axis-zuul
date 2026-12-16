@@ -21,7 +21,6 @@ import com.netflix.config.DynamicIntProperty;
 import com.netflix.config.DynamicPropertyFactory;
 import com.netflix.netty.common.ByteBufUtil;
 import com.netflix.zuul.context.SessionContext;
-import com.netflix.zuul.filters.ZuulFilter;
 import com.netflix.zuul.message.http.HttpHeaderNames;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -202,7 +201,7 @@ public class ZuulMessageImpl implements ZuulMessage {
     }
 
     @Override
-    public void runBufferedBodyContentThroughFilter(ZuulFilter<?, ?> filter) {
+    public void runBufferedBodyContentThroughFilter(BodyContentProcessor filter) {
         if (!filter.processesContentChunks()) {
             return;
         }
