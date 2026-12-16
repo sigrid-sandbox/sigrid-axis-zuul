@@ -18,7 +18,7 @@ package com.netflix.zuul.message.http;
 import com.netflix.config.DynamicIntProperty;
 import com.netflix.config.DynamicPropertyFactory;
 import com.netflix.zuul.context.SessionContext;
-import com.netflix.zuul.filters.ZuulFilter;
+import com.netflix.zuul.message.BodyContentProcessor;
 import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.ZuulMessageImpl;
@@ -142,7 +142,7 @@ public class HttpResponseMessageImpl implements HttpResponseMessage {
     }
 
     @Override
-    public void runBufferedBodyContentThroughFilter(ZuulFilter filter) {
+    public void runBufferedBodyContentThroughFilter(BodyContentProcessor filter) {
         message.runBufferedBodyContentThroughFilter(filter);
     }
 
