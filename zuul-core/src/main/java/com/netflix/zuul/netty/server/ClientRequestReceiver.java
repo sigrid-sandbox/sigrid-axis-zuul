@@ -175,37 +175,58 @@ public class ClientRequestReceiver extends ChannelDuplexHandler {
             return true;
         }
 
-        if (incomingZuulRequest.hasBody() && incomingZuulRequest.getBodyLength() > incomingZuulRequest.getMaxBodySize()) {
-            String errorMsg = "Request too large. "
-                    + "clientRequest = " + nettyRequest.toString()
-                    + ", uri = " + nettyRequest.uri()
-                    + ", info = " + ChannelUtils.channelInfoForLogging(ctx.channel());
-            ZuulException ze = new ZuulException(errorMsg);
-            ze.setStatusCode(HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE.code());
-            StatusCategoryUtils.setStatusCategory(
-                    incomingZuulRequest.getContext(),
-                    ZuulStatusCategory.FAILURE_CLIENT_BAD_REQUEST,
-                    "Invalid request provided: Request body size " + incomingZuulRequest.getBodyLength()
-                            + " is above limit of " + incomingZuulRequest.getMaxBodySize());
-            incomingZuulRequest.getContext().setError(ze);
-            incomingZuulRequest.getContext().setShouldSendErrorResponse(true);
-        } else if (incomingZuulRequest.getHeaders().getAll(HttpHeaderNames.HOST.toString()).size() > 1) {
-            LOG.debug(
-                    "Multiple Host headers. clientRequest = {} , uri = {}, info = {}",
-                    nettyRequest,
-                    nettyRequest.uri(),
-                    ChannelUtils.channelInfoForLogging(ctx.channel()));
-            ZuulException ze = new ZuulException("Multiple Host headers");
-            ze.setStatusCode(HttpResponseStatus.BAD_REQUEST.code());
-            StatusCategoryUtils.setStatusCategory(
-                    incomingZuulRequest.getContext(),
-                    ZuulStatusCategory.FAILURE_CLIENT_BAD_REQUEST,
-                    "Invalid request provided: Multiple Host headers");
-            incomingZuulRequest.getContext().setError(ze);
-            incomingZuulRequest.getContext().setShouldSendErrorResponse(true);
+        if (hasRequestBodyExceedingLimit(incomingZuulRequest)) {
+            rejectOversizedRequest(ctx, nettyRequest, incomingZuulRequest);
+            return false;
+        }
+
+        if (hasMultipleHostHeaders(incomingZuulRequest)) {
+            rejectRequestWithMultipleHostHeaders(ctx, nettyRequest, incomingZuulRequest);
         }
 
         return false;
+    }
+
+    private static boolean hasRequestBodyExceedingLimit(HttpRequestMessage incomingZuulRequest) {
+        return incomingZuulRequest.hasBody() && incomingZuulRequest.getBodyLength() > incomingZuulRequest.getMaxBodySize();
+    }
+
+    private static boolean hasMultipleHostHeaders(HttpRequestMessage incomingZuulRequest) {
+        return incomingZuulRequest.getHeaders().getAll(HttpHeaderNames.HOST.toString()).size() > 1;
+    }
+
+    private void rejectOversizedRequest(
+            ChannelHandlerContext ctx, HttpRequest nettyRequest, HttpRequestMessage incomingZuulRequest) {
+        String errorMsg = "Request too large. "
+                + "clientRequest = " + nettyRequest.toString()
+                + ", uri = " + nettyRequest.uri()
+                + ", info = " + ChannelUtils.channelInfoForLogging(ctx.channel());
+        ZuulException ze = new ZuulException(errorMsg);
+        ze.setStatusCode(HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE.code());
+        StatusCategoryUtils.setStatusCategory(
+                incomingZuulRequest.getContext(),
+                ZuulStatusCategory.FAILURE_CLIENT_BAD_REQUEST,
+                "Invalid request provided: Request body size " + incomingZuulRequest.getBodyLength()
+                        + " is above limit of " + incomingZuulRequest.getMaxBodySize());
+        incomingZuulRequest.getContext().setError(ze);
+        incomingZuulRequest.getContext().setShouldSendErrorResponse(true);
+    }
+
+    private void rejectRequestWithMultipleHostHeaders(
+            ChannelHandlerContext ctx, HttpRequest nettyRequest, HttpRequestMessage incomingZuulRequest) {
+        LOG.debug(
+                "Multiple Host headers. clientRequest = {} , uri = {}, info = {}",
+                nettyRequest,
+                nettyRequest.uri(),
+                ChannelUtils.channelInfoForLogging(ctx.channel()));
+        ZuulException ze = new ZuulException("Multiple Host headers");
+        ze.setStatusCode(HttpResponseStatus.BAD_REQUEST.code());
+        StatusCategoryUtils.setStatusCategory(
+                incomingZuulRequest.getContext(),
+                ZuulStatusCategory.FAILURE_CLIENT_BAD_REQUEST,
+                "Invalid request provided: Multiple Host headers");
+        incomingZuulRequest.getContext().setError(ze);
+        incomingZuulRequest.getContext().setShouldSendErrorResponse(true);
     }
 
     private boolean isDecoderFailure(
