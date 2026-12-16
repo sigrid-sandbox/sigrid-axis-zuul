@@ -22,7 +22,7 @@ import com.google.common.collect.Lists;
 import com.netflix.spectator.api.Counter;
 import com.netflix.spectator.api.DefaultRegistry;
 import com.netflix.spectator.api.Tag;
-import com.netflix.zuul.origins.OriginName;
+import com.netflix.zuul.netty.origins.OriginName;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;

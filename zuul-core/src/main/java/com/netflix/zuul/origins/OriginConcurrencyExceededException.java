@@ -16,6 +16,7 @@
 
 package com.netflix.zuul.origins;
 
+import com.netflix.zuul.netty.origins.OriginName;
 import com.netflix.zuul.stats.status.ZuulStatusCategory;
 
 public class OriginConcurrencyExceededException extends OriginThrottledException {

@@ -16,7 +16,7 @@
 
 package com.netflix.zuul.netty.connectionpool;
 
-import com.netflix.zuul.origins.OriginName;
+import com.netflix.zuul.netty.origins.OriginName;
 
 /**
  * Created by saroskar on 3/24/16.

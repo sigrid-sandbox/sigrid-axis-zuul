@@ -22,7 +22,7 @@ import static com.netflix.netty.common.HttpLifecycleChannelHandler.CompleteReaso
 import com.netflix.netty.common.HttpClientLifecycleChannelHandler;
 import com.netflix.spectator.api.Spectator;
 import com.netflix.zuul.netty.ChannelUtils;
-import com.netflix.zuul.origins.OriginName;
+import com.netflix.zuul.netty.origins.OriginName;
 import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;

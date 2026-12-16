@@ -38,7 +38,7 @@ import com.netflix.zuul.netty.server.ClientRequestReceiver;
 import com.netflix.zuul.netty.server.DirectMemoryMonitor;
 import com.netflix.zuul.netty.server.Server;
 import com.netflix.zuul.origins.BasicNettyOriginManager;
-import com.netflix.zuul.origins.OriginManager;
+import com.netflix.zuul.netty.origins.OriginManager;
 import io.netty.channel.group.ChannelGroup;
 import java.util.Collections;
 import java.util.LinkedHashSet;

@@ -28,7 +28,7 @@ import com.netflix.zuul.discovery.ResolverResult;
 import com.netflix.zuul.exception.OutboundErrorType;
 import com.netflix.zuul.netty.insights.PassportStateHttpClientHandler;
 import com.netflix.zuul.netty.OriginResponseReceiver;
-import com.netflix.zuul.origins.OriginName;
+import com.netflix.zuul.netty.origins.OriginName;
 import com.netflix.netty.common.passport.CurrentPassport;
 import com.netflix.zuul.resolver.Resolver;
 import com.netflix.zuul.resolver.ResolverListener;

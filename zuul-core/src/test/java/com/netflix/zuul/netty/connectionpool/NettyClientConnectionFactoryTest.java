@@ -22,7 +22,7 @@ import static org.mockito.Mockito.mock;
 import com.netflix.client.config.DefaultClientConfigImpl;
 import com.netflix.client.config.IClientConfigKey;
 import com.netflix.zuul.netty.server.Server;
-import com.netflix.zuul.origins.OriginName;
+import com.netflix.zuul.netty.origins.OriginName;
 import com.netflix.netty.common.passport.CurrentPassport;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;

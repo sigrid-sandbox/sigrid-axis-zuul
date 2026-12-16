@@ -33,6 +33,8 @@ import com.netflix.zuul.netty.NettyRequestAttemptFactory;
 import com.netflix.zuul.netty.connectionpool.ClientChannelManager;
 import com.netflix.zuul.netty.connectionpool.DefaultClientChannelManager;
 import com.netflix.zuul.netty.connectionpool.PooledConnection;
+import com.netflix.zuul.netty.origins.NettyOrigin;
+import com.netflix.zuul.netty.origins.OriginName;
 import com.netflix.zuul.niws.RequestAttempt;
 import com.netflix.netty.common.passport.CurrentPassport;
 import com.netflix.zuul.stats.monitoring.SpectatorUtils;
