@@ -47,7 +47,7 @@ import com.netflix.zuul.netty.server.MethodBinding;
 import com.netflix.zuul.netty.timeouts.OriginTimeoutManager;
 import com.netflix.zuul.niws.RequestAttempt;
 import com.netflix.zuul.origins.BasicNettyOriginManager;
-import com.netflix.zuul.origins.NettyOrigin;
+import com.netflix.zuul.netty.origins.NettyOrigin;
 import com.netflix.netty.common.passport.CurrentPassport;
 import com.netflix.netty.common.passport.PassportItem;
 import com.netflix.netty.common.passport.PassportState;

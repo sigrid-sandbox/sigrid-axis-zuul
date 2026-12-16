@@ -19,6 +19,7 @@ package com.netflix.zuul.origins;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.netflix.zuul.netty.origins.OriginName;
 import org.junit.jupiter.api.Test;
 
 class OriginNameTest {

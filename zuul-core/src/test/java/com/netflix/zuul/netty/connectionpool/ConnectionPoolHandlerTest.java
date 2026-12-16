@@ -24,7 +24,7 @@ import com.netflix.netty.common.HttpLifecycleChannelHandler.CompleteEvent;
 import com.netflix.netty.common.HttpLifecycleChannelHandler.CompleteReason;
 import com.netflix.spectator.api.DefaultRegistry;
 import com.netflix.zuul.discovery.DiscoveryResult;
-import com.netflix.zuul.origins.OriginName;
+import com.netflix.zuul.netty.origins.OriginName;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

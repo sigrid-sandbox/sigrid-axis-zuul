@@ -19,7 +19,7 @@ package com.netflix.zuul.netty.connectionpool;
 import com.netflix.client.config.CommonClientConfigKey;
 import com.netflix.client.config.IClientConfig;
 import com.netflix.client.config.IClientConfigKey;
-import com.netflix.zuul.origins.OriginName;
+import com.netflix.zuul.netty.origins.OriginName;
 import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 

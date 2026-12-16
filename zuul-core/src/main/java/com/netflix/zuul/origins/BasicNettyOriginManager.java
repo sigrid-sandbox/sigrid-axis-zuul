@@ -18,6 +18,8 @@ package com.netflix.zuul.origins;
 
 import com.netflix.spectator.api.Registry;
 import com.netflix.zuul.context.SessionContext;
+import com.netflix.zuul.netty.origins.OriginManager;
+import com.netflix.zuul.netty.origins.OriginName;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.concurrent.ConcurrentHashMap;

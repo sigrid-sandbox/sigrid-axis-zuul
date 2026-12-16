@@ -30,7 +30,7 @@ import com.netflix.spectator.api.Timer;
 import com.netflix.zuul.discovery.DiscoveryResult;
 import com.netflix.zuul.netty.connectionpool.PooledConnection.ConnectionState;
 import com.netflix.zuul.netty.server.Server;
-import com.netflix.zuul.origins.OriginName;
+import com.netflix.zuul.netty.origins.OriginName;
 import com.netflix.netty.common.passport.CurrentPassport;
 import com.netflix.netty.common.passport.PassportState;
 import io.netty.bootstrap.ServerBootstrap;

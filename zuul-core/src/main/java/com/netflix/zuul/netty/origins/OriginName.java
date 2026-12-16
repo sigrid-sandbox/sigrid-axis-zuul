@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.origins;
+package com.netflix.zuul.netty.origins;
 
 import com.netflix.zuul.util.VipUtils;
 import java.util.Locale;

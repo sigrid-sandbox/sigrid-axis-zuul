@@ -13,7 +13,7 @@
  *      See the License for the specific language governing permissions and
  *      limitations under the License.
  */
-package com.netflix.zuul.origins;
+package com.netflix.zuul.netty.origins;
 
 import com.netflix.zuul.context.SessionContext;
 

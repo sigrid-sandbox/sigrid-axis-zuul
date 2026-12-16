@@ -13,27 +13,17 @@
  *      See the License for the specific language governing permissions and
  *      limitations under the License.
  */
-
-package com.netflix.zuul.origins;
-
-import com.netflix.zuul.message.http.HttpRequestMessage;
+package com.netflix.zuul.netty.origins;
 
 /**
  * User: michaels@netflix.com
- * Date: 10/8/14
- * Time: 6:15 PM
+ * Date: 5/11/15
+ * Time: 3:14 PM
  */
-public interface InstrumentedOrigin extends Origin {
+public interface Origin {
+    OriginName getName();
 
-    double getErrorPercentage();
+    boolean isAvailable();
 
-    double getErrorAllPercentage();
-
-    void adjustRetryPolicyIfNeeded(HttpRequestMessage zuulRequest);
-
-    void preRequestChecks(HttpRequestMessage zuulRequest);
-
-    void recordSuccessResponse();
-
-    void recordProxyRequestEnd();
+    boolean isCold();
 }

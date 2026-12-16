@@ -23,7 +23,7 @@ import com.netflix.client.config.IClientConfig;
 import com.netflix.config.DynamicLongProperty;
 import com.netflix.zuul.context.CommonContextKeys;
 import com.netflix.zuul.message.http.HttpRequestMessage;
-import com.netflix.zuul.origins.NettyOrigin;
+import com.netflix.zuul.netty.origins.NettyOrigin;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;

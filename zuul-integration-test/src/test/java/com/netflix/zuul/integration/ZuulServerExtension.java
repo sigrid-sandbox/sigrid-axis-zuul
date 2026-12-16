@@ -23,7 +23,7 @@ import com.netflix.config.ConfigurationManager;
 import com.netflix.spectator.api.Registry;
 import com.netflix.zuul.integration.server.Bootstrap;
 import com.netflix.zuul.origins.BasicNettyOriginManager;
-import com.netflix.zuul.origins.OriginManager;
+import com.netflix.zuul.netty.origins.OriginManager;
 import io.netty.channel.group.ChannelGroup;
 import java.io.IOException;
 import java.net.ServerSocket;
