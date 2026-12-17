@@ -22,7 +22,6 @@ import com.netflix.netty.common.passport.PassportState;
 import com.netflix.zuul.exception.OutboundErrorType;
 import com.netflix.zuul.exception.OutboundException;
 import com.netflix.zuul.exception.ZuulException;
-import com.netflix.zuul.netty.filter.ProxyEndpoint;
 import com.netflix.zuul.message.http.HttpQueryParams;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.netty.connectionpool.OriginConnectException;

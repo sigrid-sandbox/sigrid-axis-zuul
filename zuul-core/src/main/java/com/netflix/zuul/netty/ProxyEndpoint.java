@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.netty.filter;
+package com.netflix.zuul.netty;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Strings;
@@ -47,15 +47,12 @@ import com.netflix.zuul.message.http.HttpRequestInfo;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.message.http.HttpResponseMessageImpl;
-import com.netflix.zuul.netty.ChannelUtils;
-import com.netflix.zuul.netty.NettyRequestAttemptFactory;
 import com.netflix.zuul.netty.OriginResponseReceiver;
 import com.netflix.zuul.netty.connectionpool.BasicRequestStat;
 import com.netflix.zuul.netty.connectionpool.ClientTimeoutHandler;
 import com.netflix.zuul.netty.connectionpool.DefaultOriginChannelInitializer;
 import com.netflix.zuul.netty.connectionpool.PooledConnection;
 import com.netflix.zuul.netty.connectionpool.RequestStat;
-import com.netflix.zuul.netty.MethodBinding;
 import com.netflix.zuul.netty.server.ClientRequestReceiver;
 import com.netflix.zuul.netty.timeouts.OriginTimeoutManager;
 import com.netflix.zuul.niws.RequestAttempt;
@@ -65,6 +62,7 @@ import com.netflix.zuul.netty.origins.OriginManager;
 import com.netflix.zuul.netty.origins.OriginName;
 import com.netflix.netty.common.passport.CurrentPassport;
 import com.netflix.netty.common.passport.PassportState;
+import com.netflix.zuul.netty.filter.FilterRunner;
 import com.netflix.zuul.stats.status.StatusCategory;
 import com.netflix.zuul.stats.status.StatusCategoryUtils;
 import com.netflix.zuul.stats.status.ZuulStatusCategory;

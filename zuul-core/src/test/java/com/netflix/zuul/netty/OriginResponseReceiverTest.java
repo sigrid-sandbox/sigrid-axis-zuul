@@ -23,7 +23,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.netflix.zuul.context.SessionContext;
-import com.netflix.zuul.netty.filter.ProxyEndpoint;
 import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.util.HttpRequestBuilder;
