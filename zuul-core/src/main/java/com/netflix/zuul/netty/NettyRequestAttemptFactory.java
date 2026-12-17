@@ -35,45 +35,12 @@ public class NettyRequestAttemptFactory {
     private static final Logger LOG = LoggerFactory.getLogger(NettyRequestAttemptFactory.class);
 
     public ErrorType mapNettyToOutboundErrorType(Throwable t) {
-        if (t instanceof ReadTimeoutException) {
-            return OutboundErrorType.READ_TIMEOUT;
+        ErrorType directMapping = mapDirectErrorType(t);
+        if (directMapping != null) {
+            return directMapping;
         }
 
-        if (t instanceof OriginConcurrencyExceededException) {
-            return OutboundErrorType.ORIGIN_CONCURRENCY_EXCEEDED;
-        }
-
-        if (t instanceof OriginConnectException originConnectException) {
-            return originConnectException.getErrorType();
-        }
-
-        if (t instanceof OutboundException outboundException) {
-            return outboundException.getOutboundErrorType();
-        }
-
-        if (t instanceof Errors.NativeIoException nativeIoException
-                && nativeIoException.expectedErr() == Errors.ERRNO_ECONNRESET_NEGATIVE) {
-            // This is a "Connection reset by peer" which we see fairly often happening when Origin servers are
-            // overloaded.
-            LOG.warn("ERRNO_ECONNRESET_NEGATIVE mapped to RESET_CONNECTION", t);
-            return OutboundErrorType.RESET_CONNECTION;
-        }
-
-        if (t instanceof ClosedChannelException) {
-            return OutboundErrorType.RESET_CONNECTION;
-        }
-
-        if (t instanceof HeaderListSizeException) {
-            return OutboundErrorType.HEADER_FIELDS_TOO_LARGE;
-        }
-
-        Throwable cause = t.getCause();
-        if (cause instanceof IllegalStateException && cause.getMessage().contains("server")) {
-            LOG.warn("IllegalStateException mapped to NO_AVAILABLE_SERVERS", cause);
-            return OutboundErrorType.NO_AVAILABLE_SERVERS;
-        }
-
-        return OutboundErrorType.OTHER;
+        return mapCauseErrorType(t.getCause());
     }
 
     public OutboundException mapNettyToOutboundException(Throwable t, SessionContext context) {
@@ -88,5 +55,86 @@ public class NettyRequestAttemptFactory {
             return new OutboundException(errorType, attempts, t);
         }
         return new OutboundException(errorType, attempts);
+    }
+
+    private ErrorType mapDirectErrorType(Throwable throwable) {
+        ErrorType mapped = mapTimeoutAndConcurrencyErrorType(throwable);
+        if (mapped != null) {
+            return mapped;
+        }
+
+        return mapDirectErrorTypeByMessageKind(throwable);
+    }
+
+    private ErrorType mapDirectErrorTypeByMessageKind(Throwable throwable) {
+        ErrorType mapped = mapOutboundErrorType(throwable);
+        if (mapped != null) {
+            return mapped;
+        }
+
+        if (isConnectionError(throwable)) {
+            return OutboundErrorType.RESET_CONNECTION;
+        }
+
+        if (isHeaderListTooLarge(throwable)) {
+            return OutboundErrorType.HEADER_FIELDS_TOO_LARGE;
+        }
+
+        return null;
+    }
+
+    private ErrorType mapTimeoutAndConcurrencyErrorType(Throwable throwable) {
+        if (throwable instanceof ReadTimeoutException) {
+            return OutboundErrorType.READ_TIMEOUT;
+        }
+
+        if (throwable instanceof OriginConcurrencyExceededException) {
+            return OutboundErrorType.ORIGIN_CONCURRENCY_EXCEEDED;
+        }
+
+        return null;
+    }
+
+    private ErrorType mapOutboundErrorType(Throwable throwable) {
+        if (throwable instanceof OriginConnectException originConnectException) {
+            return originConnectException.getErrorType();
+        }
+
+        if (throwable instanceof OutboundException outboundException) {
+            return outboundException.getOutboundErrorType();
+        }
+
+        return null;
+    }
+
+    private boolean isConnectionError(Throwable throwable) {
+        return isConnectionResetByPeer(throwable) || throwable instanceof ClosedChannelException;
+    }
+
+    private boolean isHeaderListTooLarge(Throwable throwable) {
+        return throwable instanceof HeaderListSizeException;
+    }
+
+    private boolean isConnectionResetByPeer(Throwable throwable) {
+        if (!(throwable instanceof Errors.NativeIoException nativeIoException)) {
+            return false;
+        }
+
+        if (nativeIoException.expectedErr() != Errors.ERRNO_ECONNRESET_NEGATIVE) {
+            return false;
+        }
+
+        // This is a "Connection reset by peer" which we see fairly often happening when Origin servers are
+        // overloaded.
+        LOG.warn("ERRNO_ECONNRESET_NEGATIVE mapped to RESET_CONNECTION", throwable);
+        return true;
+    }
+
+    private ErrorType mapCauseErrorType(Throwable cause) {
+        if (cause instanceof IllegalStateException && cause.getMessage().contains("server")) {
+            LOG.warn("IllegalStateException mapped to NO_AVAILABLE_SERVERS", cause);
+            return OutboundErrorType.NO_AVAILABLE_SERVERS;
+        }
+        return OutboundErrorType.OTHER;
     }
 }
