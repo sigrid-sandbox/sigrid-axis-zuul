@@ -17,14 +17,10 @@
 package com.netflix.zuul.netty.filter;
 
 import com.netflix.zuul.message.ZuulMessage;
-import io.netty.handler.codec.http.HttpContent;
 
 /**
- * Created by saroskar on 5/18/17.
+ * Kept for compatibility inside the filter package while the shared contract
+ * lives in com.netflix.zuul.netty.
  */
-public interface FilterRunner<I extends ZuulMessage, O extends ZuulMessage> {
-
-    void filter(I zuulMesg);
-
-    void filter(I zuulMesg, HttpContent chunk);
-}
+public interface FilterRunner<I extends ZuulMessage, O extends ZuulMessage>
+        extends com.netflix.zuul.netty.FilterRunner<I, O> {}
