@@ -30,6 +30,10 @@ public interface RequestStat {
 
     String SESSION_CONTEXT_KEY = "niwsRequestStat";
 
+    static RequestStat create() {
+        return new BasicRequestStat();
+    }
+
     static RequestStat putInSessionContext(RequestStat stat, SessionContext context) {
         context.put(SESSION_CONTEXT_KEY, stat);
         return stat;
