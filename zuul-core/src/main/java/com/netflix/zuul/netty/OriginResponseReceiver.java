@@ -79,35 +79,51 @@ public class OriginResponseReceiver extends ChannelDuplexHandler {
 
     protected void channelReadInternal(ChannelHandlerContext ctx, Object msg, boolean triggerRead) throws Exception {
         if (msg instanceof HttpResponse httpResponse) {
-            if (edgeProxy != null) {
-                edgeProxy.responseFromOrigin(httpResponse);
-            } else if (ReferenceCountUtil.refCnt(msg) > 0) {
-                // this handles the case of a DefaultFullHttpResponse that could have content that needs to be released
-                ReferenceCountUtil.safeRelease(msg);
-            }
-
-            if (triggerRead) {
-                ctx.channel().read();
-            }
-        } else if (msg instanceof HttpContent chunk) {
-            if (edgeProxy != null) {
-                edgeProxy.invokeNext(chunk);
-            } else {
-                ReferenceCountUtil.safeRelease(chunk);
-            }
-
-            if (triggerRead) {
-                ctx.channel().read();
-            }
-        } else {
-            // should never happen
-            ReferenceCountUtil.release(msg);
-            Exception error = new IllegalStateException("Received invalid message from origin");
-            if (edgeProxy != null) {
-                edgeProxy.errorFromOrigin(error);
-            }
-            ctx.fireExceptionCaught(error);
+            handleHttpResponseRead(msg, httpResponse);
+            triggerReadIfNeeded(ctx, triggerRead);
+            return;
         }
+
+        if (msg instanceof HttpContent chunk) {
+            handleHttpContentRead(chunk);
+            triggerReadIfNeeded(ctx, triggerRead);
+            return;
+        }
+
+        handleInvalidOriginReadMessage(ctx, msg);
+    }
+
+    private void handleHttpResponseRead(Object msg, HttpResponse httpResponse) {
+        if (edgeProxy != null) {
+            edgeProxy.responseFromOrigin(httpResponse);
+        } else if (ReferenceCountUtil.refCnt(msg) > 0) {
+            // this handles the case of a DefaultFullHttpResponse that could have content that needs to be released
+            ReferenceCountUtil.safeRelease(msg);
+        }
+    }
+
+    private void handleHttpContentRead(HttpContent chunk) {
+        if (edgeProxy != null) {
+            edgeProxy.invokeNext(chunk);
+        } else {
+            ReferenceCountUtil.safeRelease(chunk);
+        }
+    }
+
+    private static void triggerReadIfNeeded(ChannelHandlerContext ctx, boolean triggerRead) {
+        if (triggerRead) {
+            ctx.channel().read();
+        }
+    }
+
+    private void handleInvalidOriginReadMessage(ChannelHandlerContext ctx, Object msg) {
+        // should never happen
+        ReferenceCountUtil.release(msg);
+        Exception error = new IllegalStateException("Received invalid message from origin");
+        if (edgeProxy != null) {
+            edgeProxy.errorFromOrigin(error);
+        }
+        ctx.fireExceptionCaught(error);
     }
 
     @Override
