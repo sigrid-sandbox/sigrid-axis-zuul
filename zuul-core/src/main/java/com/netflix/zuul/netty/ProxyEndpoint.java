@@ -48,7 +48,6 @@ import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.message.http.HttpResponseMessageImpl;
 import com.netflix.zuul.netty.OriginResponseReceiver;
-import com.netflix.zuul.netty.connectionpool.BasicRequestStat;
 import com.netflix.zuul.netty.connectionpool.ClientTimeoutHandler;
 import com.netflix.zuul.netty.connectionpool.DefaultOriginChannelInitializer;
 import com.netflix.zuul.netty.connectionpool.PooledConnection;
@@ -531,10 +530,10 @@ public class ProxyEndpoint extends SyncZuulFilterAdapter<HttpRequestMessage, Htt
      * Override to track your own request stats.
      */
     protected RequestStat createRequestStat() {
-        BasicRequestStat basicRequestStat = new BasicRequestStat();
-        requestStats.add(basicRequestStat);
-        RequestStat.putInSessionContext(basicRequestStat, context);
-        return basicRequestStat;
+        RequestStat requestStat = RequestStat.create();
+        requestStats.add(requestStat);
+        RequestStat.putInSessionContext(requestStat, context);
+        return requestStat;
     }
 
     @Override

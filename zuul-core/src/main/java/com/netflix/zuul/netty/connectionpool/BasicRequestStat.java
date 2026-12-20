@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * @author michaels
  */
-public class BasicRequestStat implements RequestStat {
+class BasicRequestStat implements RequestStat {
 
     private volatile boolean isFinished;
     private volatile Stopwatch stopwatch;
