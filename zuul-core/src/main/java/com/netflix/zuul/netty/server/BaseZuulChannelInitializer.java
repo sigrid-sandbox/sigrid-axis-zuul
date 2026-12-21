@@ -50,10 +50,7 @@ import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.netty.filter.FilterConstraints;
-import com.netflix.zuul.netty.filter.FilterRunner;
-import com.netflix.zuul.netty.filter.ZuulEndPointRunner;
-import com.netflix.zuul.netty.filter.ZuulFilterChainHandler;
-import com.netflix.zuul.netty.filter.ZuulFilterChainRunner;
+import com.netflix.zuul.netty.filter.ZuulFilterChainFactory;
 import com.netflix.zuul.netty.insights.PassportLoggingHandler;
 import com.netflix.zuul.netty.insights.PassportStateHttpServerHandler;
 import com.netflix.zuul.netty.insights.ServerStateHandler;
@@ -151,6 +148,7 @@ public abstract class BaseZuulChannelInitializer extends ChannelInitializer<Chan
     protected final FilterUsageNotifier filterUsageNotifier;
     protected final SourceAddressChannelHandler sourceAddressChannelHandler;
     protected final FilterConstraints filterConstraints;
+    protected final ZuulFilterChainFactory zuulFilterChainFactory;
 
     /** A collection of all the active channels that we can use to things like graceful shutdown */
     protected final ChannelGroup channels;
@@ -230,6 +228,8 @@ public abstract class BaseZuulChannelInitializer extends ChannelInitializer<Chan
 
         FilterConstraints filterConstraints = channelDependencies.get(ZuulDependencyKeys.filterConstraints);
         this.filterConstraints = filterConstraints != null ? filterConstraints : new FilterConstraints(List.of());
+        this.zuulFilterChainFactory = new ZuulFilterChainFactory(new ZuulFilterChainFactory.Dependencies(
+                this.filterConstraints, registry, this.filterUsageNotifier, this.filterLoader));
 
         this.sourceAddressChannelHandler = new SourceAddressChannelHandler();
     }
@@ -343,41 +343,12 @@ public abstract class BaseZuulChannelInitializer extends ChannelInitializer<Chan
                 new OutboundPassportStampingFilter(PassportState.FILTERS_OUTBOUND_START),
                 new OutboundPassportStampingFilter(PassportState.FILTERS_OUTBOUND_END));
 
-        // response filter chain
-        ZuulFilterChainRunner<HttpResponseMessage> responseFilterChain =
-                getFilterChainRunner(responseFilters, filterUsageNotifier);
-
-        // endpoint | response filter chain
-        FilterRunner<HttpRequestMessage, HttpResponseMessage> endPoint =
-                getEndpointRunner(responseFilterChain, filterUsageNotifier, filterLoader);
-
         ZuulFilter<HttpRequestMessage, HttpRequestMessage>[] requestFilters = getFilters(
                 new InboundPassportStampingFilter(PassportState.FILTERS_INBOUND_START),
                 new InboundPassportStampingFilter(PassportState.FILTERS_INBOUND_END));
 
-        // request filter chain | end point | response filter chain
-        ZuulFilterChainRunner<HttpRequestMessage> requestFilterChain =
-                getFilterChainRunner(requestFilters, filterUsageNotifier, endPoint);
-
-        pipeline.addLast(new ZuulFilterChainHandler(requestFilterChain, responseFilterChain));
-    }
-
-    protected ZuulEndPointRunner getEndpointRunner(
-            ZuulFilterChainRunner<HttpResponseMessage> responseFilterChain,
-            FilterUsageNotifier filterUsageNotifier,
-            FilterLoader filterLoader) {
-        return new ZuulEndPointRunner(
-                filterUsageNotifier, filterLoader, responseFilterChain, filterConstraints, registry);
-    }
-
-    protected <T extends ZuulMessage> ZuulFilterChainRunner<T> getFilterChainRunner(
-            ZuulFilter<T, T>[] filters, FilterUsageNotifier filterUsageNotifier) {
-        return new ZuulFilterChainRunner<>(filters, filterUsageNotifier, filterConstraints, registry);
-    }
-
-    protected <T extends ZuulMessage, R extends ZuulMessage> ZuulFilterChainRunner<T> getFilterChainRunner(
-            ZuulFilter<T, T>[] filters, FilterUsageNotifier filterUsageNotifier, FilterRunner<T, R> filterRunner) {
-        return new ZuulFilterChainRunner<>(filters, filterUsageNotifier, filterRunner, filterConstraints, registry);
+        zuulFilterChainFactory.addFilterChainHandler(
+                pipeline, new ZuulFilterChainFactory.FilterChains(requestFilters, responseFilters));
     }
 
     @SuppressWarnings("unchecked") // For the conversion from getFiltersByType.  It's not safe, sorry.
