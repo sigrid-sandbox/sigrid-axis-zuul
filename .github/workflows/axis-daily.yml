@@ -23,7 +23,7 @@ jobs:
           - area: maintainability
             label: Maintainability Autofix
             constraints: >-
-              Keep the change behaviour-preserving: keep log messages and their context (passport, filter name), exception handling and which object is released on error exactly as they are; do not move or rename public types, change public or protected signatures or return types, or add wrapper or alias classes; do not fix one dependency cycle by creating another.
+              Keep the change behaviour-preserving (log messages and their context, exception handling and which object is released on error stay as they are). Do not move or rename public types, change public or protected signatures, add wrapper or alias classes, or fix one dependency cycle by creating another.
             task: >-
               Run the diagnose skill for maintainability on this repository (Sigrid customer and
               system are in .sigrid/profile.md). Any part of the codebase may be picked. If it finds
@@ -32,7 +32,7 @@ jobs:
           - area: architecture
             label: Architecture Autofix
             constraints: >-
-              Make the architecture change complete: you may move or rename types and packages across components, update every caller, extract interfaces or move shared types to break cycles, and change public signatures when that is what removes the dependency. Keep runtime behaviour identical (log messages and their context, exception handling, which object is released on error). Do not fix one dependency cycle by creating another. Prefer one coherent change over several small ones, and update affected tests so they still compile. Before committing, run a scoped ./gradlew compileJava compileTestJava.
+              Make the architecture change complete: move or rename types across components, extract interfaces, update every caller and affected test, and change public signatures when that removes the dependency. Keep runtime behaviour identical (log messages and their context, exception handling, which object is released on error). Do not fix one dependency cycle by creating another. Prefer one coherent change over several small ones. Before committing, run a scoped ./gradlew compileJava compileTestJava.
             task: >-
               Run the diagnose skill for architecture on this repository (Sigrid customer and system
               are in .sigrid/profile.md). If it finds nothing worth fixing, say so and
@@ -42,7 +42,7 @@ jobs:
           - area: osh-security
             label: OSH Security Autofix
             constraints: >-
-              Keep the change behaviour-preserving: keep log messages and their context (passport, filter name), exception handling and which object is released on error exactly as they are; do not move or rename public types, change public or protected signatures or return types, or add wrapper or alias classes; do not fix one dependency cycle by creating another.
+              Keep the change behaviour-preserving (log messages and their context, exception handling and which object is released on error stay as they are). Do not move or rename public types, change public or protected signatures, add wrapper or alias classes, or fix one dependency cycle by creating another.
             task: >-
               Some Sigrid open source health and/or security objectives of this system are unmet (listed
               below). Run the autofix skill for open-source and/or security, whichever is listed.
@@ -115,7 +115,7 @@ jobs:
           TASK: ${{ matrix.task }}
           CONSTRAINTS: ${{ matrix.constraints }}
         run: |
-          copilot -p "$TASK Unmet objectives: ${UNMET:-none}. Follow AGENTS.md. Open autofix pull requests are listed in $OPEN_PRS: do not pick a finding or file that one of them already addresses; pick the next candidate, or stop if none is left. $CONSTRAINTS Change production code only (plus a test if needed), never skill, log or lock files. Before committing, run the change-feedback skill for maintainability and architecture and fix any new finding it reports instead of committing it; if change-feedback cannot run (for example a denied command), still commit and say so in the commit message. Commit the fix locally on the current branch; do not push, do not open a pull request and do not change files under .github/. The commit message becomes the pull request title and description, so write it for a reviewer who has not seen the Sigrid finding. The subject line says in plain words what was improved and where (for example 'Split userEventTriggered in OriginResponseReceiver into one handler per event'), without finding ids or hashes. The body has three short paragraphs: the problem (what Sigrid flagged, in plain words, and why it is a problem: for example the unit is too complex to read or test, a dependency cycle couples two components, a library has a known vulnerability), what you changed (the concrete classes, methods, packages or dependency versions touched), and why the behaviour stays the same or what was verified (change-feedback verdict, compile result, or that it could not run). A finding id may appear once at the end as a reference, never as the explanation. Do not add trailers such as Generated-by or Co-authored-by. Never retry a failed tool call with different arguments." \
+          copilot -p "$TASK Unmet objectives: ${UNMET:-none}. Follow AGENTS.md. Open autofix pull requests are listed in $OPEN_PRS: skip findings or files they already address, pick the next candidate, or stop if none is left. $CONSTRAINTS Change production code only (plus a test if needed), never skill, log or lock files. Before committing, run change-feedback for maintainability and architecture and fix any new finding. Run each of its scripts as a plain 'python3 <literal path> ...' command, without variables, substitution, pipes or multi-line scripts (only python3 commands are allowed), and pass the directory printed by ensure_sigridci.py literally. If it still cannot run, commit anyway and say so in the commit message. Commit locally on the current branch; do not push, open a pull request or touch .github/. The commit message becomes the pull request title and description, so write it for a reviewer who has not seen the Sigrid finding. Subject: what was improved and where, in plain words, without ids or hashes (for example 'Split userEventTriggered in OriginResponseReceiver into one handler per event'). Body, three short paragraphs: the problem and why it matters; what you changed (classes, methods, packages or versions); why behaviour stays the same or what was verified (change-feedback verdict, compile result, or that it could not run). A finding id may appear once at the end as a reference. No trailers. Never retry a failed tool call with different arguments." \
             --add-dir "$RUNNER_TEMP" \
             --allow-tool 'write' \
             --allow-tool 'read' \
