@@ -17,3 +17,7 @@ jobs:
         env:
           SIGRID_CI_TOKEN: ${{ secrets.SIGRID_CI_TOKEN }}
         run: ./sigridci/sigridci/sigridci.py --customer sigridsandbox --system autofix-zuul --source . --publish
+      - name: Publish to axis-autofix-zuul
+        env:
+          SIGRID_CI_TOKEN: ${{ secrets.SIGRID_CI_TOKEN_AXISDEMO}}
+        run: ./sigridci/sigridci/sigridci.py --customer axisdemo --system axis-autofix-zuul --source . --publishonly
