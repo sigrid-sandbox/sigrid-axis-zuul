@@ -71,20 +71,10 @@ public final class RejectionUtils {
         notifyHandlers(ctx, nfStatus, REJECT_CLOSING_STATUS, reason, request);
 
         if (injectedLatencyMillis != null && injectedLatencyMillis > 0) {
-            // Delay closing the connection for configured time.
-            ctx.executor()
-                    .schedule(
-                            () -> {
-                                CurrentPassport.fromChannel(ctx.channel()).add(PassportState.SERVER_CH_REJECTING);
-                                ctx.close();
-                            },
-                            injectedLatencyMillis,
-                            TimeUnit.MILLISECONDS);
-        } else {
-            // Close the connection immediately.
-            CurrentPassport.fromChannel(ctx.channel()).add(PassportState.SERVER_CH_REJECTING);
-            ctx.close();
+            ctx.executor().schedule(() -> closeRejectedConnection(ctx), injectedLatencyMillis, TimeUnit.MILLISECONDS);
+            return;
         }
+        closeRejectedConnection(ctx);
     }
 
     /**
@@ -114,23 +104,27 @@ public final class RejectionUtils {
         FullHttpResponse response = createRejectionResponse(rejectedCode, rejectedBody, shouldClose, rejectionHeaders);
 
         if (injectedLatencyMillis != null && injectedLatencyMillis > 0) {
-            // Delay writing the response for configured time.
             ctx.executor()
                     .schedule(
-                            () -> {
-                                CurrentPassport.fromChannel(ctx.channel()).add(PassportState.IN_REQ_REJECTED);
-                                ctx.writeAndFlush(response);
-                            },
+                            () -> writeRejectionResponse(ctx, response),
                             injectedLatencyMillis,
                             TimeUnit.MILLISECONDS);
         } else {
-            // Write the response immediately.
-            CurrentPassport.fromChannel(ctx.channel()).add(PassportState.IN_REQ_REJECTED);
-            ctx.writeAndFlush(response);
+            writeRejectionResponse(ctx, response);
         }
 
         // Notify other handlers that we've rejected this request.
         notifyHandlers(ctx, nfStatus, rejectedCode, reason, request);
+    }
+
+    private static void closeRejectedConnection(ChannelHandlerContext ctx) {
+        CurrentPassport.fromChannel(ctx.channel()).add(PassportState.SERVER_CH_REJECTING);
+        ctx.close();
+    }
+
+    private static void writeRejectionResponse(ChannelHandlerContext ctx, FullHttpResponse response) {
+        CurrentPassport.fromChannel(ctx.channel()).add(PassportState.IN_REQ_REJECTED);
+        ctx.writeAndFlush(response);
     }
 
     /**
