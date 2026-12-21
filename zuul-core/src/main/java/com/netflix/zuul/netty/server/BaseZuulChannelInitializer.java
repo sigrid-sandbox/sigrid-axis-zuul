@@ -42,6 +42,7 @@ import com.netflix.spectator.api.histogram.PercentileTimer;
 import com.netflix.zuul.FilterLoader;
 import com.netflix.zuul.FilterUsageNotifier;
 import com.netflix.zuul.RequestCompleteHandler;
+import com.netflix.zuul.FilterConstraint;
 import com.netflix.zuul.context.SessionContextDecorator;
 import com.netflix.zuul.filters.ZuulFilter;
 import com.netflix.zuul.filters.passport.InboundPassportStampingFilter;
@@ -49,7 +50,6 @@ import com.netflix.zuul.filters.passport.OutboundPassportStampingFilter;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
-import com.netflix.zuul.netty.filter.FilterConstraints;
 import com.netflix.zuul.netty.filter.ZuulFilterChainFactory;
 import com.netflix.zuul.netty.insights.PassportLoggingHandler;
 import com.netflix.zuul.netty.insights.PassportStateHttpServerHandler;
@@ -147,7 +147,7 @@ public abstract class BaseZuulChannelInitializer extends ChannelInitializer<Chan
     protected final FilterLoader filterLoader;
     protected final FilterUsageNotifier filterUsageNotifier;
     protected final SourceAddressChannelHandler sourceAddressChannelHandler;
-    protected final FilterConstraints filterConstraints;
+    protected final List<FilterConstraint> filterConstraints;
     protected final ZuulFilterChainFactory zuulFilterChainFactory;
 
     /** A collection of all the active channels that we can use to things like graceful shutdown */
@@ -226,8 +226,8 @@ public abstract class BaseZuulChannelInitializer extends ChannelInitializer<Chan
         this.filterLoader = channelDependencies.get(ZuulDependencyKeys.filterLoader);
         this.filterUsageNotifier = channelDependencies.get(ZuulDependencyKeys.filterUsageNotifier);
 
-        FilterConstraints filterConstraints = channelDependencies.get(ZuulDependencyKeys.filterConstraints);
-        this.filterConstraints = filterConstraints != null ? filterConstraints : new FilterConstraints(List.of());
+        List<FilterConstraint> filterConstraints = channelDependencies.get(ZuulDependencyKeys.filterConstraints);
+        this.filterConstraints = filterConstraints != null ? filterConstraints : List.of();
         this.zuulFilterChainFactory = new ZuulFilterChainFactory(new ZuulFilterChainFactory.Dependencies(
                 this.filterConstraints, registry, this.filterUsageNotifier, this.filterLoader));
 

@@ -25,13 +25,14 @@ import com.netflix.netty.common.status.ServerStatusManager;
 import com.netflix.spectator.api.Counter;
 import com.netflix.spectator.api.Registry;
 import com.netflix.spectator.api.histogram.PercentileTimer;
+import com.netflix.zuul.FilterConstraint;
 import com.netflix.zuul.FilterLoader;
 import com.netflix.zuul.FilterUsageNotifier;
 import com.netflix.zuul.RequestCompleteHandler;
 import com.netflix.zuul.context.SessionContextDecorator;
-import com.netflix.zuul.netty.filter.FilterConstraints;
 import com.netflix.zuul.netty.server.push.PushConnectionRegistry;
 import io.netty.channel.ChannelHandler;
+import java.util.List;
 import jakarta.inject.Provider;
 
 /**
@@ -73,6 +74,6 @@ public class ZuulDependencyKeys {
             new ChannelConfigKey<>("sslClientCertCheckChannelHandlerProvider");
     public static final ChannelConfigKey<PushConnectionRegistry> pushConnectionRegistry =
             new ChannelConfigKey<>("pushConnectionRegistry");
-    public static final ChannelConfigKey<FilterConstraints> filterConstraints =
+    public static final ChannelConfigKey<List<FilterConstraint>> filterConstraints =
             new ChannelConfigKey<>("filterConstraints");
 }

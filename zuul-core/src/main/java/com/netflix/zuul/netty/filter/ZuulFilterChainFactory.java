@@ -17,6 +17,7 @@
 package com.netflix.zuul.netty.filter;
 
 import com.netflix.spectator.api.Registry;
+import com.netflix.zuul.FilterConstraint;
 import com.netflix.zuul.FilterLoader;
 import com.netflix.zuul.FilterUsageNotifier;
 import com.netflix.zuul.filters.ZuulFilter;
@@ -24,10 +25,11 @@ import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import io.netty.channel.ChannelPipeline;
+import java.util.List;
 
 public class ZuulFilterChainFactory {
     public record Dependencies(
-            FilterConstraints filterConstraints,
+            List<FilterConstraint> filterConstraints,
             Registry registry,
             FilterUsageNotifier filterUsageNotifier,
             FilterLoader filterLoader) {}
@@ -53,9 +55,13 @@ public class ZuulFilterChainFactory {
     }
 
     private final Dependencies dependencies;
+    private final FilterConstraints filterConstraints;
 
     public ZuulFilterChainFactory(Dependencies dependencies) {
         this.dependencies = dependencies;
+        List<FilterConstraint> constraints =
+                dependencies.filterConstraints() != null ? dependencies.filterConstraints() : List.of();
+        this.filterConstraints = new FilterConstraints(constraints);
     }
 
     public void addFilterChainHandler(ChannelPipeline pipeline, FilterChains filterChains) {
@@ -75,7 +81,7 @@ public class ZuulFilterChainFactory {
                 dependencies.filterUsageNotifier(),
                 dependencies.filterLoader(),
                 responseFilterChain,
-                dependencies.filterConstraints(),
+                filterConstraints,
                 dependencies.registry());
     }
 
@@ -83,7 +89,7 @@ public class ZuulFilterChainFactory {
         return new ZuulFilterChainRunner<>(
                 filters,
                 dependencies.filterUsageNotifier(),
-                dependencies.filterConstraints(),
+                filterConstraints,
                 dependencies.registry());
     }
 
@@ -93,7 +99,7 @@ public class ZuulFilterChainFactory {
                 filters,
                 dependencies.filterUsageNotifier(),
                 filterRunner,
-                dependencies.filterConstraints(),
+                filterConstraints,
                 dependencies.registry());
     }
 }
