@@ -143,6 +143,19 @@ public abstract class BaseServerStartup {
         return Server.convertPortMap(portMap);
     }
 
+    protected final SocketAddress socketAddressFor(String portProperty, String addrProperty, int defaultPort) {
+        int port = new DynamicIntProperty(portProperty, defaultPort).get();
+        return new SocketAddressProperty(addrProperty, "=" + port).getValue();
+    }
+
+    protected final void addAddressAndChannel(
+            Map<NamedSocketAddress, ChannelInitializer<?>> addrsToChannels,
+            String name,
+            SocketAddress socketAddress,
+            ChannelInitializer<?> channelInitializer) {
+        addrsToChannels.put(new NamedSocketAddress(name, socketAddress), channelInitializer);
+    }
+
     protected ChannelConfig defaultChannelDependencies(String listenAddressName) {
         ChannelConfig channelDependencies = new ChannelConfig();
         addChannelDependencies(channelDependencies, listenAddressName);

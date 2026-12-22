@@ -17,7 +17,6 @@
 package com.netflix.zuul.sample;
 
 import com.netflix.appinfo.ApplicationInfoManager;
-import com.netflix.config.DynamicIntProperty;
 import com.netflix.discovery.EurekaClient;
 import com.netflix.netty.common.accesslog.AccessLogPublisher;
 import com.netflix.netty.common.channel.config.ChannelConfig;
@@ -36,7 +35,6 @@ import com.netflix.zuul.netty.server.DefaultEventLoopConfig;
 import com.netflix.zuul.netty.server.DirectMemoryMonitor;
 import com.netflix.zuul.netty.server.Http1MutualSslChannelInitializer;
 import com.netflix.zuul.netty.server.NamedSocketAddress;
-import com.netflix.zuul.netty.server.SocketAddressProperty;
 import com.netflix.zuul.netty.server.ZuulDependencyKeys;
 import com.netflix.zuul.netty.server.ZuulServerChannelInitializer;
 import com.netflix.zuul.netty.server.http2.Http2SslChannelInitializer;
@@ -124,8 +122,7 @@ public class SampleServerStartup extends BaseServerStartup {
     }
 
     private SocketAddress getMainSocketAddress() {
-        int port = new DynamicIntProperty("zuul.server.port.main", 7001).get();
-        return new SocketAddressProperty("zuul.server.addr.main", "=" + port).getValue();
+        return socketAddressFor("zuul.server.port.main", "zuul.server.addr.main", 7001);
     }
 
     private static String metricId(SocketAddress sockAddr) {
@@ -137,14 +134,15 @@ public class SampleServerStartup extends BaseServerStartup {
     }
 
     private SocketAddress getPushSocketAddress() {
-        int pushPort = new DynamicIntProperty("zuul.server.port.http.push", 7008).get();
-        return new SocketAddressProperty("zuul.server.addr.http.push", "=" + pushPort).getValue();
+        return socketAddressFor("zuul.server.port.http.push", "zuul.server.addr.http.push", 7008);
     }
 
     private void configureHttp(ServerChannelContext context) {
         configureHttpProxyChannel(context.channelConfig);
-        context.addrsToChannels.put(
-                new NamedSocketAddress("http", context.sockAddr),
+        addAddressAndChannel(
+                context.addrsToChannels,
+                "http",
+                context.sockAddr,
                 new ZuulServerChannelInitializer(
                         context.metricId, context.channelConfig, context.channelDependencies, context.clientChannels));
         logAddrConfigured(context.sockAddr);
@@ -154,8 +152,10 @@ public class SampleServerStartup extends BaseServerStartup {
         ServerSslConfig sslConfig = createServerSslConfig();
         configureSslChannel(context.channelConfig, sslConfig);
         addHttp2DefaultConfig(context.channelConfig, context.mainListenAddressName);
-        context.addrsToChannels.put(
-                new NamedSocketAddress("http2", context.sockAddr),
+        addAddressAndChannel(
+                context.addrsToChannels,
+                "http2",
+                context.sockAddr,
                 new Http2SslChannelInitializer(
                         context.metricId, context.channelConfig, context.channelDependencies, context.clientChannels));
         logAddrConfigured(context.sockAddr, sslConfig);
@@ -165,8 +165,10 @@ public class SampleServerStartup extends BaseServerStartup {
         ServerSslConfig sslConfig = createMutualTlsServerSslConfig();
         configureSslChannel(context.channelConfig, sslConfig);
         context.channelConfig.set(CommonChannelConfigKeys.withProxyProtocol, true);
-        context.addrsToChannels.put(
-                new NamedSocketAddress("http_mtls", context.sockAddr),
+        addAddressAndChannel(
+                context.addrsToChannels,
+                "http_mtls",
+                context.sockAddr,
                 new Http1MutualSslChannelInitializer(
                         context.metricId, context.channelConfig, context.channelDependencies, context.clientChannels));
         logAddrConfigured(context.sockAddr, sslConfig);
@@ -175,8 +177,10 @@ public class SampleServerStartup extends BaseServerStartup {
     private void configureWebSocket(ServerChannelContext context) {
         configurePushProxyChannel(context.channelConfig);
         context.channelDependencies.set(ZuulDependencyKeys.pushConnectionRegistry, pushConnectionRegistry);
-        context.addrsToChannels.put(
-                new NamedSocketAddress("websocket", context.sockAddr),
+        addAddressAndChannel(
+                context.addrsToChannels,
+                "websocket",
+                context.sockAddr,
                 new SampleWebSocketPushChannelInitializer(
                         context.metricId, context.channelConfig, context.channelDependencies, context.clientChannels));
         logAddrConfigured(context.sockAddr);
@@ -186,8 +190,10 @@ public class SampleServerStartup extends BaseServerStartup {
     private void configureSse(ServerChannelContext context) {
         configurePushProxyChannel(context.channelConfig);
         context.channelDependencies.set(ZuulDependencyKeys.pushConnectionRegistry, pushConnectionRegistry);
-        context.addrsToChannels.put(
-                new NamedSocketAddress("sse", context.sockAddr),
+        addAddressAndChannel(
+                context.addrsToChannels,
+                "sse",
+                context.sockAddr,
                 new SampleSSEPushChannelInitializer(
                         context.metricId, context.channelConfig, context.channelDependencies, context.clientChannels));
         logAddrConfigured(context.sockAddr);
@@ -196,7 +202,7 @@ public class SampleServerStartup extends BaseServerStartup {
 
     private void addPushSenderAddress(ServerChannelContext context) {
         // port to accept push message from the backend, should be accessible on internal network only.
-        context.addrsToChannels.put(new NamedSocketAddress("http.push", context.pushSockAddr), pushSenderInitializer);
+        addAddressAndChannel(context.addrsToChannels, "http.push", context.pushSockAddr, pushSenderInitializer);
         logAddrConfigured(context.pushSockAddr);
     }
 
