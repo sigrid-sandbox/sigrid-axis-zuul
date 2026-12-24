@@ -152,28 +152,17 @@ public final class RejectionUtils {
             HttpResponseStatus rejectedCode,
             String rejectedBody,
             Map<String, String> rejectionHeaders) {
-
-        boolean shouldDropMessage = false;
-        if (rejectionType == RejectionType.REJECT || rejectionType == RejectionType.CLOSE) {
-            shouldDropMessage = true;
-        }
-
-        boolean shouldRejectNow = false;
-        if (rejectionType == RejectionType.REJECT && msg instanceof LastHttpContent) {
-            shouldRejectNow = true;
-        } else if (rejectionType == RejectionType.CLOSE && msg instanceof HttpRequest) {
-            shouldRejectNow = true;
-        }
+        boolean shouldDropMessage = shouldDropMessage(rejectionType);
+        boolean shouldRejectNow = shouldRejectNow(msg, rejectionType);
 
         if (shouldRejectNow) {
             // Send a rejection response.
-            HttpRequest request = msg instanceof HttpRequest httpRequest ? httpRequest : null;
             reject(
                     ctx,
                     rejectionType,
                     nfStatus,
                     reason,
-                    request,
+                    toHttpRequest(msg),
                     injectedLatencyMillis,
                     rejectedCode,
                     rejectedBody,
@@ -182,9 +171,28 @@ public final class RejectionUtils {
 
         if (shouldDropMessage) {
             ReferenceCountUtil.safeRelease(msg);
-        } else {
-            ctx.fireChannelRead(msg);
+            return;
         }
+        ctx.fireChannelRead(msg);
+    }
+
+    private static boolean shouldDropMessage(RejectionType rejectionType) {
+        return rejectionType == RejectionType.REJECT || rejectionType == RejectionType.CLOSE;
+    }
+
+    private static boolean shouldRejectNow(Object msg, RejectionType rejectionType) {
+        if (rejectionType == RejectionType.REJECT) {
+            return msg instanceof LastHttpContent;
+        }
+        if (rejectionType == RejectionType.CLOSE) {
+            return msg instanceof HttpRequest;
+        }
+        return false;
+    }
+
+    @Nullable
+    private static HttpRequest toHttpRequest(Object msg) {
+        return msg instanceof HttpRequest httpRequest ? httpRequest : null;
     }
 
     /**
