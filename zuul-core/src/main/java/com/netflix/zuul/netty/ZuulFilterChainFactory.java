@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.netty.filter;
+package com.netflix.zuul.netty;
 
 import com.netflix.spectator.api.Registry;
 import com.netflix.zuul.FilterConstraint;
@@ -24,6 +24,10 @@ import com.netflix.zuul.filters.ZuulFilter;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
+import com.netflix.zuul.netty.filter.FilterConstraints;
+import com.netflix.zuul.netty.filter.ZuulEndPointRunner;
+import com.netflix.zuul.netty.filter.ZuulFilterChainHandler;
+import com.netflix.zuul.netty.filter.ZuulFilterChainRunner;
 import io.netty.channel.ChannelPipeline;
 import java.util.List;
 
@@ -68,7 +72,8 @@ public class ZuulFilterChainFactory {
         ZuulFilterChainRunner<HttpResponseMessage> responseFilterChain =
                 getFilterChainRunner(filterChains.responseFilters());
 
-        FilterRunner<HttpRequestMessage, HttpResponseMessage> endPoint = getEndpointRunner(responseFilterChain);
+        com.netflix.zuul.netty.filter.FilterRunner<HttpRequestMessage, HttpResponseMessage> endPoint =
+                getEndpointRunner(responseFilterChain);
 
         ZuulFilterChainRunner<HttpRequestMessage> requestFilterChain =
                 getFilterChainRunner(filterChains.requestFilters(), endPoint);
@@ -94,7 +99,7 @@ public class ZuulFilterChainFactory {
     }
 
     private <T extends ZuulMessage, R extends ZuulMessage> ZuulFilterChainRunner<T> getFilterChainRunner(
-            ZuulFilter<T, T>[] filters, FilterRunner<T, R> filterRunner) {
+            ZuulFilter<T, T>[] filters, com.netflix.zuul.netty.filter.FilterRunner<T, R> filterRunner) {
         return new ZuulFilterChainRunner<>(
                 filters,
                 dependencies.filterUsageNotifier(),
