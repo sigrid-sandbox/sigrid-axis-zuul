@@ -16,6 +16,8 @@
 
 package com.netflix.zuul.message.http;
 
+import com.netflix.zuul.context.SessionContext;
+import com.netflix.zuul.message.Headers;
 import io.netty.handler.codec.http.cookie.Cookie;
 
 /**
@@ -24,6 +26,21 @@ import io.netty.handler.codec.http.cookie.Cookie;
  * Time: 12:45 AM
  */
 public interface HttpResponseMessage extends HttpResponseInfo {
+    static HttpResponseMessage create(SessionContext context, HttpRequestMessage request, int status) {
+        return new HttpResponseMessageImpl(context, request, status);
+    }
+
+    static HttpResponseMessage create(
+            SessionContext context, Headers headers, HttpRequestMessage request, int status) {
+        return new HttpResponseMessageImpl(context, headers, request, status);
+    }
+
+    static HttpResponseMessage defaultErrorResponse(HttpRequestMessage request) {
+        HttpResponseMessage resp = create(request.getContext(), request, 500);
+        resp.finishBufferedBodyIfIncomplete();
+        return resp;
+    }
+
     void setStatus(int status);
 
     @Override

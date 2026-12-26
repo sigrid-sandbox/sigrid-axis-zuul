@@ -32,7 +32,6 @@ import com.netflix.zuul.filters.endpoint.EndpointLifecycle;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
-import com.netflix.zuul.message.http.HttpResponseMessageImpl;
 import com.netflix.zuul.netty.MethodBinding;
 import com.netflix.zuul.netty.ProxyEndpoint;
 import io.netty.handler.codec.http.HttpContent;
@@ -239,7 +238,7 @@ public class ZuulEndPointRunner extends BaseZuulFilterRunner<HttpRequestMessage,
 
                 @Override
                 public HttpResponseMessage getDefaultOutput(HttpRequestMessage input) {
-                    return HttpResponseMessageImpl.defaultErrorResponse(input);
+                    return HttpResponseMessage.defaultErrorResponse(input);
                 }
             };
 }

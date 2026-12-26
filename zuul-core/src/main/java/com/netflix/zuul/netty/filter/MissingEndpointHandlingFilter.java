@@ -23,7 +23,6 @@ import com.netflix.zuul.filters.FilterType;
 import com.netflix.zuul.filters.SyncZuulFilterAdapter;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
-import com.netflix.zuul.message.http.HttpResponseMessageImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,7 +47,7 @@ public final class MissingEndpointHandlingFilter
         String errMesg = "Missing Endpoint filter, name = " + name;
         zuulCtx.setError(new ZuulException(errMesg, true));
         LOG.error(errMesg);
-        return new HttpResponseMessageImpl(zuulCtx, request, 500);
+        return HttpResponseMessage.create(zuulCtx, request, 500);
     }
 
     @Override
@@ -58,6 +57,6 @@ public final class MissingEndpointHandlingFilter
 
     @Override
     public HttpResponseMessage getDefaultOutput(HttpRequestMessage input) {
-        return HttpResponseMessageImpl.defaultErrorResponse(input);
+        return HttpResponseMessage.defaultErrorResponse(input);
     }
 }

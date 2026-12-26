@@ -16,7 +16,10 @@
 
 package com.netflix.zuul.message.http;
 
+import com.netflix.zuul.context.SessionContext;
+import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.ZuulMessage;
+import java.net.SocketAddress;
 
 /**
  * User: Mike Smith
@@ -24,6 +27,49 @@ import com.netflix.zuul.message.ZuulMessage;
  * Time: 5:36 PM
  */
 public interface HttpRequestMessage extends HttpRequestInfo {
+    static HttpRequestMessage create(
+            SessionContext context,
+            String protocol,
+            String method,
+            String path,
+            HttpQueryParams queryParams,
+            Headers headers,
+            String clientIp,
+            String scheme,
+            int port,
+            String serverName) {
+        return new HttpRequestMessageImpl(
+                context, protocol, method, path, queryParams, headers, clientIp, scheme, port, serverName);
+    }
+
+    static HttpRequestMessage create(
+            SessionContext context,
+            String protocol,
+            String method,
+            String path,
+            HttpQueryParams queryParams,
+            Headers headers,
+            String clientIp,
+            String scheme,
+            int port,
+            String serverName,
+            SocketAddress clientRemoteAddress,
+            boolean immutable) {
+        return new HttpRequestMessageImpl(
+                context,
+                protocol,
+                method,
+                path,
+                queryParams,
+                headers,
+                clientIp,
+                scheme,
+                port,
+                serverName,
+                clientRemoteAddress,
+                immutable);
+    }
+
     void setProtocol(String protocol);
 
     void setMethod(String method);

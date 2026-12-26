@@ -26,7 +26,6 @@ import com.netflix.zuul.filters.endpoint.EndpointLifecycle;
 import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
-import com.netflix.zuul.message.http.HttpResponseMessageImpl;
 import com.netflix.zuul.netty.ChannelUtils;
 import com.netflix.zuul.netty.RequestCancelledEvent;
 import com.netflix.netty.common.passport.CurrentPassport;
@@ -116,7 +115,7 @@ public class ZuulFilterChainHandler extends ChannelInboundHandlerAdapter {
             SessionContext zuulCtx = zuulRequest.getContext();
             zuulRequest.getContext().cancel();
             StatusCategoryUtils.storeStatusCategoryIfNotAlreadyFailure(zuulCtx, statusCategory);
-            HttpResponseMessage zuulResponse = new HttpResponseMessageImpl(zuulCtx, zuulRequest, status);
+            HttpResponseMessage zuulResponse = HttpResponseMessage.create(zuulCtx, zuulRequest, status);
             Headers headers = zuulResponse.getHeaders();
             headers.add("Connection", "close");
             headers.add("Content-Length", "0");
