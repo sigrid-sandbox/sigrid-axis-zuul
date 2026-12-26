@@ -46,7 +46,6 @@ import com.netflix.zuul.message.http.HttpQueryParams;
 import com.netflix.zuul.message.http.HttpRequestInfo;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
-import com.netflix.zuul.message.http.HttpResponseMessageImpl;
 import com.netflix.zuul.netty.OriginResponseReceiver;
 import com.netflix.zuul.netty.connectionpool.ClientTimeoutHandler;
 import com.netflix.zuul.netty.connectionpool.DefaultOriginChannelInitializer;
@@ -802,7 +801,7 @@ public class ProxyEndpoint extends SyncZuulFilterAdapter<HttpRequestMessage, Htt
         logger.debug("Proxy endpoint failed.", cause);
         if (!startedSendingResponseToClient) {
             startedSendingResponseToClient = true;
-            zuulResponse = new HttpResponseMessageImpl(context, zuulRequest, ze.getStatusCode());
+            zuulResponse = HttpResponseMessage.create(context, zuulRequest, ze.getStatusCode());
             zuulResponse
                     .getHeaders()
                     .add(
@@ -818,7 +817,7 @@ public class ProxyEndpoint extends SyncZuulFilterAdapter<HttpRequestMessage, Htt
     private void handleNoOriginSelected() {
         StatusCategoryUtils.setStatusCategory(context, ZuulStatusCategory.SUCCESS_LOCAL_NO_ROUTE);
         startedSendingResponseToClient = true;
-        zuulResponse = new HttpResponseMessageImpl(context, zuulRequest, 404);
+        zuulResponse = HttpResponseMessage.create(context, zuulRequest, 404);
         zuulResponse.finishBufferedBodyIfIncomplete();
         invokeNext(zuulResponse);
     }
@@ -927,7 +926,7 @@ public class ProxyEndpoint extends SyncZuulFilterAdapter<HttpRequestMessage, Htt
         // Translate the netty HttpResponse into a zuul HttpResponseMessage.
         SessionContext zuulCtx = context;
         int respStatus = httpResponse.status().code();
-        HttpResponseMessage zuulResponse = new HttpResponseMessageImpl(zuulCtx, zuulRequest, respStatus);
+        HttpResponseMessage zuulResponse = HttpResponseMessage.create(zuulCtx, zuulRequest, respStatus);
 
         Headers respHeaders = zuulResponse.getHeaders();
         for (Map.Entry<String, String> entry : httpResponse.headers()) {

@@ -23,7 +23,6 @@ import com.netflix.zuul.filters.SyncZuulFilter;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.http.HttpRequestMessage;
 import com.netflix.zuul.message.http.HttpResponseMessage;
-import com.netflix.zuul.message.http.HttpResponseMessageImpl;
 import io.netty.handler.codec.http.HttpContent;
 import io.netty.handler.codec.http.LastHttpContent;
 import java.util.concurrent.CompletableFuture;
@@ -44,7 +43,7 @@ public abstract class HttpSyncEndpoint extends Endpoint<HttpRequestMessage, Http
 
     @Override
     public HttpResponseMessage getDefaultOutput(HttpRequestMessage request) {
-        return HttpResponseMessageImpl.defaultErrorResponse(request);
+        return HttpResponseMessage.defaultErrorResponse(request);
     }
 
     @Override
