@@ -27,8 +27,10 @@ import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.util.ReferenceCountUtil;
 import java.util.List;
+import java.util.function.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Enforces HTTP/1.1 message framing rules from RFC 9112 section 6.3, rejecting requests with ambiguous framing that
@@ -46,6 +48,22 @@ public final class Http1FramingEnforcingHandler extends ChannelInboundHandlerAda
 
     private static final Splitter TRANSFER_ENCODING_SPLITTER =
             Splitter.on(',').trimResults().omitEmptyStrings();
+    private static final List<ViolationRule> VIOLATION_RULES = List.of(
+            new ViolationRule(
+                    FramingState::hasMultipleContentLengthHeaders,
+                    "multiple content-length headers"),
+            new ViolationRule(
+                    FramingState::hasBothContentLengthAndTransferEncoding,
+                    "both transfer-encoding and content-length present"),
+            new ViolationRule(
+                    FramingState::hasTransferEncodingOnNonHttp11Request,
+                    "transfer-encoding on non-HTTP/1.1 request"),
+            new ViolationRule(
+                    FramingState::hasInvalidContentLength,
+                    "invalid content-length"),
+            new ViolationRule(
+                    FramingState::hasNonChunkedFinalTransferEncoding,
+                    "transfer-encoding without chunked as final coding"));
 
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
@@ -54,35 +72,37 @@ public final class Http1FramingEnforcingHandler extends ChannelInboundHandlerAda
             return;
         }
 
-        List<String> contentLengthHeaders = req.headers().getAll(HttpHeaderNames.CONTENT_LENGTH);
-        List<String> transferEncodingHeaders = req.headers().getAll(HttpHeaderNames.TRANSFER_ENCODING);
-
-        if (contentLengthHeaders.size() > 1) {
-            rejectAndClose(ctx, req, msg, "multiple content-length headers");
-            return;
-        }
-
-        if (!contentLengthHeaders.isEmpty() && !transferEncodingHeaders.isEmpty()) {
-            rejectAndClose(ctx, req, msg, "both transfer-encoding and content-length present");
-            return;
-        }
-
-        if (!transferEncodingHeaders.isEmpty() && !HttpVersion.HTTP_1_1.equals(req.protocolVersion())) {
-            rejectAndClose(ctx, req, msg, "transfer-encoding on non-HTTP/1.1 request");
-            return;
-        }
-
-        if (!contentLengthHeaders.isEmpty() && !isValidContentLength(contentLengthHeaders.getFirst())) {
-            rejectAndClose(ctx, req, msg, "invalid content-length");
-            return;
-        }
-
-        if (!transferEncodingHeaders.isEmpty() && !isChunkedFinalCoding(transferEncodingHeaders)) {
-            rejectAndClose(ctx, req, msg, "transfer-encoding without chunked as final coding");
+        RejectionTarget rejectionTarget = new RejectionTarget(ctx, req, msg);
+        if (isRejected(rejectionTarget)) {
             return;
         }
 
         super.channelRead(ctx, msg);
+    }
+
+    private static boolean isRejected(RejectionTarget rejectionTarget) {
+        HttpRequest request = rejectionTarget.request();
+        List<String> contentLengthHeaders = request.headers().getAll(HttpHeaderNames.CONTENT_LENGTH);
+        List<String> transferEncodingHeaders = request.headers().getAll(HttpHeaderNames.TRANSFER_ENCODING);
+        FramingState framingState = new FramingState(request, contentLengthHeaders, transferEncodingHeaders);
+
+        String rejectionDetail = getRejectionDetail(framingState);
+        if (rejectionDetail != null) {
+            rejectAndClose(rejectionTarget, rejectionDetail);
+            return true;
+        }
+
+        return false;
+    }
+
+    @Nullable
+    private static String getRejectionDetail(FramingState framingState) {
+        for (ViolationRule rule : VIOLATION_RULES) {
+            if (rule.matches(framingState)) {
+                return rule.detail();
+            }
+        }
+        return null;
     }
 
     private static boolean isValidContentLength(String value) {
@@ -112,11 +132,49 @@ public final class Http1FramingEnforcingHandler extends ChannelInboundHandlerAda
         return HttpHeaderValues.CHUNKED.contentEqualsIgnoreCase(encodings.getLast());
     }
 
-    private static void rejectAndClose(ChannelHandlerContext ctx, HttpRequest req, Object msg, String detail) {
-        log.debug("Rejecting HTTP/1.1 request with ambiguous framing: {}, uri={}", detail, req.uri());
+    private static void rejectAndClose(RejectionTarget rejectionTarget, String detail) {
+        log.debug(
+                "Rejecting HTTP/1.1 request with ambiguous framing: {}, uri={}",
+                detail,
+                rejectionTarget.request().uri());
 
         RejectionUtils.rejectByClosingConnection(
-                ctx, ZuulStatusCategory.FAILURE_CLIENT_BAD_REQUEST, "http1_framing_violation", req, null);
-        ReferenceCountUtil.safeRelease(msg);
+                rejectionTarget.context(),
+                ZuulStatusCategory.FAILURE_CLIENT_BAD_REQUEST,
+                "http1_framing_violation",
+                rejectionTarget.request(),
+                null);
+        ReferenceCountUtil.safeRelease(rejectionTarget.message());
+    }
+
+    private record RejectionTarget(ChannelHandlerContext context, HttpRequest request, Object message) {}
+
+    private record ViolationRule(Predicate<FramingState> condition, String detail) {
+        private boolean matches(FramingState framingState) {
+            return condition.test(framingState);
+        }
+    }
+
+    private record FramingState(
+            HttpRequest request, List<String> contentLengthHeaders, List<String> transferEncodingHeaders) {
+        private boolean hasMultipleContentLengthHeaders() {
+            return contentLengthHeaders.size() > 1;
+        }
+
+        private boolean hasBothContentLengthAndTransferEncoding() {
+            return !contentLengthHeaders.isEmpty() && !transferEncodingHeaders.isEmpty();
+        }
+
+        private boolean hasTransferEncodingOnNonHttp11Request() {
+            return !transferEncodingHeaders.isEmpty() && !HttpVersion.HTTP_1_1.equals(request.protocolVersion());
+        }
+
+        private boolean hasInvalidContentLength() {
+            return !contentLengthHeaders.isEmpty() && !isValidContentLength(contentLengthHeaders.getFirst());
+        }
+
+        private boolean hasNonChunkedFinalTransferEncoding() {
+            return !transferEncodingHeaders.isEmpty() && !isChunkedFinalCoding(transferEncodingHeaders);
+        }
     }
 }
