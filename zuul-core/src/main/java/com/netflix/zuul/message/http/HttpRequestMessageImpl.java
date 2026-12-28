@@ -26,6 +26,7 @@ import com.netflix.zuul.message.BodyContentProcessor;
 import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.ZuulMessage;
 import com.netflix.zuul.message.ZuulMessageImpl;
+import com.netflix.zuul.util.HttpUtils;
 import io.netty.handler.codec.http.HttpContent;
 import io.netty.handler.codec.http.cookie.Cookie;
 import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
