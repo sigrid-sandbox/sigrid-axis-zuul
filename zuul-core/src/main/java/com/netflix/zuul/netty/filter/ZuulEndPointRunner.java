@@ -154,35 +154,52 @@ public class ZuulEndPointRunner extends BaseZuulFilterRunner<HttpRequestMessage,
             ZuulFilter<HttpRequestMessage, HttpResponseMessage> endpoint =
                     Objects.requireNonNull(getEndpoint(zuulReq), "endpoint");
             endpointName = endpoint.filterName();
-
-            ByteBufUtil.touch(chunk, "Endpoint processing chunk, ZuulMessage: ", zuulReq);
-            HttpContent newChunk = endpoint.processContentChunk(zuulReq, chunk);
-            if (newChunk != null) {
-                ByteBufUtil.touch(newChunk, "Endpoint buffering newChunk, ZuulMessage: ", zuulReq);
-                // Endpoints do not directly forward content chunks to next stage in the filter chain.
-                zuulReq.bufferBodyContents(newChunk);
-
-                // deallocate original chunk if necessary
-                if (newChunk != chunk) {
-                    chunk.release();
-                }
-
-                if (isFilterAwaitingBody(zuulReq.getContext())
-                        && zuulReq.hasCompleteBody()
-                        && !(endpoint instanceof EndpointLifecycle)) {
-                    // whole body has arrived, resume filter chain
-                    ByteBufUtil.touch(newChunk, "Endpoint body complete, resume chain, ZuulMessage: ", zuulReq);
-                    FilterExecutionResult<HttpResponseMessage> result = executeFilter(endpoint, zuulReq);
-                    if (result
-                            instanceof
-                            FilterExecutionResult.Complete<HttpResponseMessage>(HttpResponseMessage message)) {
-                        invokeNextStage(message);
-                    }
-                }
-            }
+            processContentChunk(zuulReq, chunk, endpoint);
         } catch (Exception ex) {
             ReferenceCountUtil.safeRelease(chunk);
             handleException(zuulReq, endpointName, ex);
+        }
+    }
+
+    private void processContentChunk(
+            HttpRequestMessage zuulReq,
+            HttpContent chunk,
+            ZuulFilter<HttpRequestMessage, HttpResponseMessage> endpoint) throws Exception {
+        ByteBufUtil.touch(chunk, "Endpoint processing chunk, ZuulMessage: ", zuulReq);
+        HttpContent newChunk = endpoint.processContentChunk(zuulReq, chunk);
+        if (newChunk == null) {
+            return;
+        }
+
+        ByteBufUtil.touch(newChunk, "Endpoint buffering newChunk, ZuulMessage: ", zuulReq);
+        // Endpoints do not directly forward content chunks to next stage in the filter chain.
+        zuulReq.bufferBodyContents(newChunk);
+
+        // deallocate original chunk if necessary
+        if (newChunk != chunk) {
+            chunk.release();
+        }
+
+        if (shouldResumeFilterChain(zuulReq, endpoint)) {
+            // whole body has arrived, resume filter chain
+            ByteBufUtil.touch(newChunk, "Endpoint body complete, resume chain, ZuulMessage: ", zuulReq);
+            invokeNextStageIfFilterCompletes(endpoint, zuulReq);
+        }
+    }
+
+    private boolean shouldResumeFilterChain(
+            HttpRequestMessage zuulReq, ZuulFilter<HttpRequestMessage, HttpResponseMessage> endpoint) {
+        return isFilterAwaitingBody(zuulReq.getContext())
+                && zuulReq.hasCompleteBody()
+                && !(endpoint instanceof EndpointLifecycle);
+    }
+
+    private void invokeNextStageIfFilterCompletes(
+            ZuulFilter<HttpRequestMessage, HttpResponseMessage> endpoint, HttpRequestMessage zuulReq)
+            throws Exception {
+        FilterExecutionResult<HttpResponseMessage> result = executeFilter(endpoint, zuulReq);
+        if (result instanceof FilterExecutionResult.Complete<HttpResponseMessage>(HttpResponseMessage message)) {
+            invokeNextStage(message);
         }
     }
 
