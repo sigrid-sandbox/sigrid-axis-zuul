@@ -71,20 +71,10 @@ public final class RejectionUtils {
         notifyHandlers(ctx, nfStatus, REJECT_CLOSING_STATUS, reason, request);
 
         if (injectedLatencyMillis != null && injectedLatencyMillis > 0) {
-            // Delay closing the connection for configured time.
-            ctx.executor()
-                    .schedule(
-                            () -> {
-                                CurrentPassport.fromChannel(ctx.channel()).add(PassportState.SERVER_CH_REJECTING);
-                                ctx.close();
-                            },
-                            injectedLatencyMillis,
-                            TimeUnit.MILLISECONDS);
-        } else {
-            // Close the connection immediately.
-            CurrentPassport.fromChannel(ctx.channel()).add(PassportState.SERVER_CH_REJECTING);
-            ctx.close();
+            ctx.executor().schedule(() -> closeRejectedConnection(ctx), injectedLatencyMillis, TimeUnit.MILLISECONDS);
+            return;
         }
+        closeRejectedConnection(ctx);
     }
 
     /**
@@ -114,23 +104,27 @@ public final class RejectionUtils {
         FullHttpResponse response = createRejectionResponse(rejectedCode, rejectedBody, shouldClose, rejectionHeaders);
 
         if (injectedLatencyMillis != null && injectedLatencyMillis > 0) {
-            // Delay writing the response for configured time.
             ctx.executor()
                     .schedule(
-                            () -> {
-                                CurrentPassport.fromChannel(ctx.channel()).add(PassportState.IN_REQ_REJECTED);
-                                ctx.writeAndFlush(response);
-                            },
+                            () -> writeRejectionResponse(ctx, response),
                             injectedLatencyMillis,
                             TimeUnit.MILLISECONDS);
         } else {
-            // Write the response immediately.
-            CurrentPassport.fromChannel(ctx.channel()).add(PassportState.IN_REQ_REJECTED);
-            ctx.writeAndFlush(response);
+            writeRejectionResponse(ctx, response);
         }
 
         // Notify other handlers that we've rejected this request.
         notifyHandlers(ctx, nfStatus, rejectedCode, reason, request);
+    }
+
+    private static void closeRejectedConnection(ChannelHandlerContext ctx) {
+        CurrentPassport.fromChannel(ctx.channel()).add(PassportState.SERVER_CH_REJECTING);
+        ctx.close();
+    }
+
+    private static void writeRejectionResponse(ChannelHandlerContext ctx, FullHttpResponse response) {
+        CurrentPassport.fromChannel(ctx.channel()).add(PassportState.IN_REQ_REJECTED);
+        ctx.writeAndFlush(response);
     }
 
     /**
@@ -158,28 +152,17 @@ public final class RejectionUtils {
             HttpResponseStatus rejectedCode,
             String rejectedBody,
             Map<String, String> rejectionHeaders) {
-
-        boolean shouldDropMessage = false;
-        if (rejectionType == RejectionType.REJECT || rejectionType == RejectionType.CLOSE) {
-            shouldDropMessage = true;
-        }
-
-        boolean shouldRejectNow = false;
-        if (rejectionType == RejectionType.REJECT && msg instanceof LastHttpContent) {
-            shouldRejectNow = true;
-        } else if (rejectionType == RejectionType.CLOSE && msg instanceof HttpRequest) {
-            shouldRejectNow = true;
-        }
+        boolean shouldDropMessage = shouldDropMessage(rejectionType);
+        boolean shouldRejectNow = shouldRejectNow(msg, rejectionType);
 
         if (shouldRejectNow) {
             // Send a rejection response.
-            HttpRequest request = msg instanceof HttpRequest httpRequest ? httpRequest : null;
             reject(
                     ctx,
                     rejectionType,
                     nfStatus,
                     reason,
-                    request,
+                    toHttpRequest(msg),
                     injectedLatencyMillis,
                     rejectedCode,
                     rejectedBody,
@@ -188,9 +171,28 @@ public final class RejectionUtils {
 
         if (shouldDropMessage) {
             ReferenceCountUtil.safeRelease(msg);
-        } else {
-            ctx.fireChannelRead(msg);
+            return;
         }
+        ctx.fireChannelRead(msg);
+    }
+
+    private static boolean shouldDropMessage(RejectionType rejectionType) {
+        return rejectionType == RejectionType.REJECT || rejectionType == RejectionType.CLOSE;
+    }
+
+    private static boolean shouldRejectNow(Object msg, RejectionType rejectionType) {
+        if (rejectionType == RejectionType.REJECT) {
+            return msg instanceof LastHttpContent;
+        }
+        if (rejectionType == RejectionType.CLOSE) {
+            return msg instanceof HttpRequest;
+        }
+        return false;
+    }
+
+    @Nullable
+    private static HttpRequest toHttpRequest(Object msg) {
+        return msg instanceof HttpRequest httpRequest ? httpRequest : null;
     }
 
     /**

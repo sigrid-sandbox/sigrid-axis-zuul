@@ -54,63 +54,19 @@ public record ConnectionPoolMetrics(
         Counter outboundIncompleteCounter) {
 
     public static ConnectionPoolMetrics create(OriginName originName, Registry registry) {
-        Counter createNewConnCounter = newCounter("connectionpool_create", originName, registry);
-        Counter createConnSucceededCounter = newCounter("connectionpool_create_success", originName, registry);
-        Counter createConnFailedCounter = newCounter("connectionpool_create_fail", originName, registry);
-
-        Counter closeConnCounter = newCounter("connectionpool_close", originName, registry);
-        Counter closeAbovePoolHighWaterMarkCounter =
-                newCounter("connectionpool_closeAbovePoolHighWaterMark", originName, registry);
-        Counter closeExpiredConnLifetimeCounter =
-                newCounter("connectionpool_closeExpiredConnLifetime", originName, registry);
-        Counter requestConnCounter = newCounter("connectionpool_request", originName, registry);
-        Counter reuseConnCounter = newCounter("connectionpool_reuse", originName, registry);
-        Counter releaseConnCounter = newCounter("connectionpool_release", originName, registry);
-        Counter alreadyClosedCounter = newCounter("connectionpool_alreadyClosed", originName, registry);
-        Counter connTakenFromPoolIsNotOpen = newCounter("connectionpool_fromPoolIsClosed", originName, registry);
-        Counter maxConnsPerHostExceededCounter =
-                newCounter("connectionpool_maxConnsPerHostExceeded", originName, registry);
-        Counter closeWrtBusyConnCounter = newCounter("connectionpool_closeWrtBusyConnCounter", originName, registry);
-        Counter circuitBreakerClose = newCounter("connectionpool_closeCircuitBreaker", originName, registry);
-
-        Counter idleCounter = newCounter("connectionpool_idle", originName, registry);
-        Counter inactiveCounter = newCounter("connectionpool_inactive", originName, registry);
-        Counter errorCounter = newCounter("connectionpool_error", originName, registry);
-        Counter headerCloseCounter = newCounter("connectionpool_headerClose", originName, registry);
-        Counter sslCloseCompletionCounter = newCounter("connectionpool_sslClose", originName, registry);
-        Counter outboundIncompleteCounter = newCounter("connectionpool_outboundIncomplete", originName, registry);
-
-        PercentileTimer connEstablishTimer = PercentileTimer.get(
-                registry, registry.createId("connectionpool_createTiming", "id", originName.getMetricId()));
-
-        AtomicInteger connsInPool = newGauge("connectionpool_inPool", originName, registry);
-        AtomicInteger connsInUse = newGauge("connectionpool_inUse", originName, registry);
-
         return new ConnectionPoolMetrics(
                 originName,
-                createNewConnCounter,
-                createConnSucceededCounter,
-                createConnFailedCounter,
-                closeConnCounter,
-                closeAbovePoolHighWaterMarkCounter,
-                closeExpiredConnLifetimeCounter,
-                requestConnCounter,
-                reuseConnCounter,
-                releaseConnCounter,
-                alreadyClosedCounter,
-                connTakenFromPoolIsNotOpen,
-                maxConnsPerHostExceededCounter,
-                closeWrtBusyConnCounter,
-                circuitBreakerClose,
-                connEstablishTimer,
-                connsInPool,
-                connsInUse,
-                idleCounter,
-                inactiveCounter,
-                errorCounter,
-                headerCloseCounter,
-                sslCloseCompletionCounter,
-                outboundIncompleteCounter);
+                newCounter("connectionpool_create", originName, registry), newCounter("connectionpool_create_success", originName, registry),
+                newCounter("connectionpool_create_fail", originName, registry), newCounter("connectionpool_close", originName, registry),
+                newCounter("connectionpool_closeAbovePoolHighWaterMark", originName, registry), newCounter("connectionpool_closeExpiredConnLifetime", originName, registry),
+                newCounter("connectionpool_request", originName, registry), newCounter("connectionpool_reuse", originName, registry),
+                newCounter("connectionpool_release", originName, registry), newCounter("connectionpool_alreadyClosed", originName, registry),
+                newCounter("connectionpool_fromPoolIsClosed", originName, registry), newCounter("connectionpool_maxConnsPerHostExceeded", originName, registry),
+                newCounter("connectionpool_closeWrtBusyConnCounter", originName, registry), newCounter("connectionpool_closeCircuitBreaker", originName, registry),
+                PercentileTimer.get(registry, registry.createId("connectionpool_createTiming", "id", originName.getMetricId())), newGauge("connectionpool_inPool", originName, registry),
+                newGauge("connectionpool_inUse", originName, registry), newCounter("connectionpool_idle", originName, registry), newCounter("connectionpool_inactive", originName, registry),
+                newCounter("connectionpool_error", originName, registry), newCounter("connectionpool_headerClose", originName, registry),
+                newCounter("connectionpool_sslClose", originName, registry), newCounter("connectionpool_outboundIncomplete", originName, registry));
     }
 
     private static Counter newCounter(String metricName, OriginName originName, Registry registry) {

@@ -106,40 +106,10 @@ public class ClientConnectionsShutdown {
         ConnectionCloseEvent closeEvent = newCloseEvent(closeReason);
         LOG.warn("Sending {} on {} client channels.", closeEvent, channels.size());
 
-        // racy situation if new connections are still coming in, but any channels created after newCloseFuture will
-        // be closed during the force close stage
-        ChannelGroupFuture closeFuture = channels.newCloseFuture();
-        for (Channel channel : channels) {
-            channel.pipeline().fireUserEventTriggered(closeEvent);
-        }
-
-        LOG.info("Setting up scheduled task for {} with shutdownType: {}", closeFuture, closeReason);
         Promise<@Nullable Void> promise = executor.newPromise();
-        Runnable cancelTimeoutTask;
-        if (closeReason == CloseReason.SHUTDOWN) {
-            ScheduledFuture<?> timeoutTask = executor.schedule(
-                    () -> {
-                        LOG.warn("Force closing remaining {} active client channels.", channels.size());
-                        channels.close().addListener(future -> {
-                            if (!future.isSuccess()) {
-                                LOG.error("Failed to close all connections", future.cause());
-                            }
-                            promise.trySuccess(null);
-                        });
-                    },
-                    GRACEFUL_CLOSE_TIMEOUT.get(),
-                    TimeUnit.SECONDS);
-            cancelTimeoutTask = () -> {
-                if (!timeoutTask.isDone()) {
-                    LOG.info("Timeout task canceled before completion.");
-                    // close happened before the timeout
-                    timeoutTask.cancel(false);
-                }
-            };
-        } else {
-            cancelTimeoutTask = () -> {};
-        }
-
+        ChannelGroupFuture closeFuture = closeChannelsGracefully(closeEvent);
+        LOG.info("Setting up scheduled task for {} with shutdownType: {}", closeFuture, closeReason);
+        Runnable cancelTimeoutTask = closeReason == CloseReason.SHUTDOWN ? createTimeoutCancellationTask(promise) : () -> {};
         closeFuture.addListener(future -> {
             LOG.info("CloseFuture completed successfully: {}", future.isSuccess());
             cancelTimeoutTask.run();
@@ -147,6 +117,42 @@ public class ClientConnectionsShutdown {
         });
 
         return promise;
+    }
+
+    private ChannelGroupFuture closeChannelsGracefully(ConnectionCloseEvent closeEvent) {
+        // racy situation if new connections are still coming in, but any channels created after newCloseFuture will
+        // be closed during the force close stage
+        ChannelGroupFuture closeFuture = channels.newCloseFuture();
+        for (Channel channel : channels) {
+            channel.pipeline().fireUserEventTriggered(closeEvent);
+        }
+        return closeFuture;
+    }
+
+    private Runnable createTimeoutCancellationTask(Promise<@Nullable Void> promise) {
+        ScheduledFuture<?> timeoutTask = scheduleForceCloseTask(promise);
+        return () -> {
+            if (!timeoutTask.isDone()) {
+                LOG.info("Timeout task canceled before completion.");
+                // close happened before the timeout
+                timeoutTask.cancel(false);
+            }
+        };
+    }
+
+    private ScheduledFuture<?> scheduleForceCloseTask(Promise<@Nullable Void> promise) {
+        return executor.schedule(
+                () -> {
+                    LOG.warn("Force closing remaining {} active client channels.", channels.size());
+                    channels.close().addListener(future -> {
+                        if (!future.isSuccess()) {
+                            LOG.error("Failed to close all connections", future.cause());
+                        }
+                        promise.trySuccess(null);
+                    });
+                },
+                GRACEFUL_CLOSE_TIMEOUT.get(),
+                TimeUnit.SECONDS);
     }
 
     protected ConnectionCloseEvent newCloseEvent(CloseReason reason) {

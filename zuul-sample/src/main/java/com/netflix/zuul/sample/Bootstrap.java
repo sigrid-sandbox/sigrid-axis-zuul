@@ -77,70 +77,128 @@ public class Bootstrap {
     public void start() {
         long startNanos = System.nanoTime();
         logger.info("Zuul Sample: starting up.");
-        int exitCode = 0;
+        int exitCode = startServerAndWait(startNanos);
+        System.exit(exitCode);
+    }
 
-        Server server = null;
-
+    private int startServerAndWait(long startNanos) {
         try {
-            ConfigurationManager.loadCascadedPropertiesFromResources("application");
-
-            AccessLogPublisher accessLogPublisher = new AccessLogPublisher(
-                    "ACCESS", (channel, httpRequest) -> ClientRequestReceiver.getRequestFromChannel(channel)
-                            .getContext()
-                            .getUUID());
-
-            ApplicationInfoManager instance = new ApplicationInfoManager(null, null, null);
-
-            PushConnectionRegistry pushConnectionRegistry = new PushConnectionRegistry();
-            SamplePushMessageSenderInitializer pushMessageSenderInitializer =
-                    new SamplePushMessageSenderInitializer(pushConnectionRegistry);
-            DefaultRegistry registry = new DefaultRegistry();
-            SampleServerStartup serverStartup = new SampleServerStartup(
-                    new ServerStatusManager(instance) {
-                        @Override
-                        public void localStatus(InstanceStatus status) {}
-                    },
-                    new StaticFilterLoader(new SampleFilterFactory(), FILTER_TYPES),
-                    new ZuulSessionContextDecorator(new BasicNettyOriginManager(registry)),
-                    new BasicFilterUsageNotifier(registry),
-                    new BasicRequestCompleteHandler(),
-                    registry,
-                    new DirectMemoryMonitor(registry),
-                    new EventLoopGroupMetrics(registry),
-                    null,
-                    instance,
-                    accessLogPublisher,
-                    pushConnectionRegistry,
-                    pushMessageSenderInitializer);
-            serverStartup.init();
-            server = serverStartup.server();
-
-            server.start();
-            long startupDuration = System.nanoTime() - startNanos;
-            logger.info(
-                    "Zuul Sample: finished startup. Duration = {}ms", TimeUnit.NANOSECONDS.toMillis(startupDuration));
-            server.awaitTermination();
+            return runServerLifecycle(startNanos);
         } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            System.err.println("###############");
-            System.err.println("Zuul Sample: interrupted while waiting for shutdown.");
-            System.err.println("###############");
-            exitCode = 1;
+            return handleInterruptedShutdown();
         } catch (Throwable t) {
-            // Don't use logger here, as we may be shutting down the JVM and the logs won't be printed.
-            t.printStackTrace();
-            System.err.println("###############");
-            System.err.println("Zuul Sample: initialization failed. Forcing shutdown now.");
-            System.err.println("###############");
-            exitCode = 1;
-        } finally {
-            // server shutdown
-            if (server != null) {
-                server.stop();
-            }
-
-            System.exit(exitCode);
+            return handleStartupFailure(t);
         }
+    }
+
+    private int runServerLifecycle(long startNanos) throws Exception {
+        Server server = null;
+        try {
+            server = createServer();
+            server.start();
+            logStartupDuration(startNanos);
+            server.awaitTermination();
+            return 0;
+        } finally {
+            stopServer(server);
+        }
+    }
+
+    private int handleInterruptedShutdown() {
+        Thread.currentThread().interrupt();
+        System.err.println("###############");
+        System.err.println("Zuul Sample: interrupted while waiting for shutdown.");
+        System.err.println("###############");
+        return 1;
+    }
+
+    private int handleStartupFailure(Throwable t) {
+        // Don't use logger here, as we may be shutting down the JVM and the logs won't be printed.
+        t.printStackTrace();
+        System.err.println("###############");
+        System.err.println("Zuul Sample: initialization failed. Forcing shutdown now.");
+        System.err.println("###############");
+        return 1;
+    }
+
+    private void stopServer(Server server) {
+        // server shutdown
+        if (server != null) {
+            server.stop();
+        }
+    }
+
+    private Server createServer() throws Exception {
+        ConfigurationManager.loadCascadedPropertiesFromResources("application");
+        SampleServerStartup serverStartup = createServerStartup(createServerStartupDependencies());
+        serverStartup.init();
+        return serverStartup.server();
+    }
+
+    private ServerStartupDependencies createServerStartupDependencies() {
+        ServerStartupDependencies dependencies = new ServerStartupDependencies();
+        dependencies.instance = createApplicationInfoManager();
+        dependencies.accessLogPublisher = createAccessLogPublisher();
+        dependencies.pushConnectionRegistry = new PushConnectionRegistry();
+        dependencies.pushMessageSenderInitializer =
+                new SamplePushMessageSenderInitializer(dependencies.pushConnectionRegistry);
+        dependencies.registry = new DefaultRegistry();
+        return dependencies;
+    }
+
+    private SampleServerStartup createServerStartup(ServerStartupDependencies dependencies) {
+        return new SampleServerStartup(
+                createServerStatusManager(dependencies.instance),
+                new StaticFilterLoader(new SampleFilterFactory(), FILTER_TYPES),
+                createSessionContextDecorator(dependencies.registry),
+                createFilterUsageNotifier(dependencies.registry),
+                new BasicRequestCompleteHandler(),
+                dependencies.registry,
+                createDirectMemoryMonitor(dependencies.registry),
+                createEventLoopGroupMetrics(dependencies.registry),
+                null, dependencies.instance,
+                dependencies.accessLogPublisher,
+                dependencies.pushConnectionRegistry,
+                dependencies.pushMessageSenderInitializer);
+    }
+
+    private ServerStatusManager createServerStatusManager(ApplicationInfoManager instance) {
+        return new ServerStatusManager(instance) {
+            @Override
+            public void localStatus(InstanceStatus status) {}
+        };
+    }
+
+    private ZuulSessionContextDecorator createSessionContextDecorator(DefaultRegistry registry) {
+        return new ZuulSessionContextDecorator(new BasicNettyOriginManager(registry));
+    }
+
+    private BasicFilterUsageNotifier createFilterUsageNotifier(DefaultRegistry registry) {
+        return new BasicFilterUsageNotifier(registry);
+    }
+
+    private DirectMemoryMonitor createDirectMemoryMonitor(DefaultRegistry registry) {
+        return new DirectMemoryMonitor(registry);
+    }
+
+    private EventLoopGroupMetrics createEventLoopGroupMetrics(DefaultRegistry registry) {
+        return new EventLoopGroupMetrics(registry);
+    }
+
+    private ApplicationInfoManager createApplicationInfoManager() {
+        return new ApplicationInfoManager(null, null, null);
+    }
+
+    private AccessLogPublisher createAccessLogPublisher() {
+        return new AccessLogPublisher(
+                "ACCESS",
+                (channel, httpRequest) ->
+                        ClientRequestReceiver.getRequestFromChannel(channel).getContext().getUUID());
+    }
+
+    private void logStartupDuration(long startNanos) {
+        long startupDuration = System.nanoTime() - startNanos;
+        logger.info("Zuul Sample: finished startup. Duration = {}ms", TimeUnit.NANOSECONDS.toMillis(startupDuration));
     }
 
     private static class SampleFilterFactory implements FilterFactory {
@@ -161,5 +219,13 @@ public class Bootstrap {
                 return filterFactory.newInstance(clazz);
             }
         }
+    }
+
+    private static class ServerStartupDependencies {
+        private ApplicationInfoManager instance;
+        private AccessLogPublisher accessLogPublisher;
+        private PushConnectionRegistry pushConnectionRegistry;
+        private SamplePushMessageSenderInitializer pushMessageSenderInitializer;
+        private DefaultRegistry registry;
     }
 }

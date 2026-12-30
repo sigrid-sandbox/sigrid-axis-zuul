@@ -82,34 +82,8 @@ public class RequestAttempt {
         }
         this.attempt = attemptNumber;
         this.vip = targetVip;
-
-        if (server != null) {
-            this.app = server.getAppName().toLowerCase(Locale.ROOT);
-            this.asg = server.getASGName();
-            this.instanceId = server.getInstanceId();
-            this.host = server.getHostName();
-            this.port = server.getPort();
-
-            // If targetVip is null, then try to use the actual server's vip.
-            if (targetVip == null) {
-                this.vip = server.getVIPAddress();
-            }
-
-            if (server.getDataCenterInfo() instanceof AmazonInfo) {
-                this.availabilityZone =
-                        ((AmazonInfo) server.getDataCenterInfo()).getMetadata().get("availability-zone");
-
-                // HACK - get region by just removing the last char from zone.
-                String az = getAvailabilityZone();
-                if (az != null && az.length() > 0) {
-                    this.region = az.substring(0, az.length() - 1);
-                }
-            }
-        }
-
-        if (serverAddr != null) {
-            ipAddress = serverAddr.getHostAddress();
-        }
+        applyInstanceInfo(server, targetVip);
+        applyServerAddress(serverAddr);
 
         this.status = status;
         this.error = error;
@@ -117,6 +91,40 @@ public class RequestAttempt {
         this.readTimeout = readTimeout;
         this.connectTimeout = connectTimeout;
         this.maxRetries = maxRetries;
+    }
+
+    private void applyInstanceInfo(InstanceInfo server, String targetVip) {
+        if (server == null) {
+            return;
+        }
+
+        this.app = server.getAppName().toLowerCase(Locale.ROOT);
+        this.asg = server.getASGName();
+        this.instanceId = server.getInstanceId();
+        this.host = server.getHostName();
+        this.port = server.getPort();
+
+        if (targetVip == null) {
+            this.vip = server.getVIPAddress();
+        }
+
+        applyAmazonDataCenterInfo(server);
+    }
+
+    private void applyAmazonDataCenterInfo(InstanceInfo server) {
+        if (!(server.getDataCenterInfo() instanceof AmazonInfo amazonInfo)) {
+            return;
+        }
+
+        this.availabilityZone = amazonInfo.getMetadata().get("availability-zone");
+        applyRegionFromZone(this.availabilityZone);
+    }
+
+    private void applyRegionFromZone(String zone) {
+        // HACK - get region by just removing the last char from zone.
+        if (zone != null && zone.length() > 0) {
+            this.region = zone.substring(0, zone.length() - 1);
+        }
     }
 
     public RequestAttempt(
@@ -433,10 +441,20 @@ public class RequestAttempt {
 
     public ObjectNode toJsonNode() {
         ObjectNode root = JACKSON_MAPPER.createObjectNode();
+        addBaseJsonAttributes(root);
+        addOptionalJsonAttributes(root);
+        addConditionalJsonAttributes(root);
+
+        return root;
+    }
+
+    private void addBaseJsonAttributes(ObjectNode root) {
         root.put("status", status);
         root.put("duration", duration);
         root.put("attempt", attempt);
+    }
 
+    private void addOptionalJsonAttributes(ObjectNode root) {
         putNullableAttribute(root, "error", error);
         putNullableAttribute(root, "cause", cause);
         putNullableAttribute(root, "exceptionType", exceptionType);
@@ -446,7 +464,9 @@ public class RequestAttempt {
         putNullableAttribute(root, "instanceId", instanceId);
         putNullableAttribute(root, "vip", vip);
         putNullableAttribute(root, "ipAddress", ipAddress);
+    }
 
+    private void addConditionalJsonAttributes(ObjectNode root) {
         if (port > 0) {
             root.put("port", port);
         }
@@ -455,8 +475,6 @@ public class RequestAttempt {
             root.put("readTimeout", readTimeout);
             root.put("connectTimeout", connectTimeout);
         }
-
-        return root;
     }
 
     private static ObjectNode putNullableAttribute(ObjectNode node, String name, String value) {

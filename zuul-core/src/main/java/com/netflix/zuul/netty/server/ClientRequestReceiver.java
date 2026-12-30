@@ -30,7 +30,6 @@ import com.netflix.zuul.exception.ZuulException;
 import com.netflix.zuul.message.Headers;
 import com.netflix.zuul.message.http.HttpQueryParams;
 import com.netflix.zuul.message.http.HttpRequestMessage;
-import com.netflix.zuul.message.http.HttpRequestMessageImpl;
 import com.netflix.zuul.message.http.HttpResponseMessage;
 import com.netflix.zuul.netty.ChannelUtils;
 import com.netflix.zuul.netty.ZuulChannelAttributes;
@@ -432,7 +431,7 @@ public class ClientRequestReceiver extends ChannelDuplexHandler {
         String protocol = getRequestProtocol(channel, nativeRequest);
         String path = getRequestPath(nativeRequest, context);
 
-        HttpRequestMessage request = new HttpRequestMessageImpl(
+        HttpRequestMessage request = HttpRequestMessage.create(
                 context,
                 protocol,
                 nativeRequest.method().asciiName().toString().toLowerCase(Locale.ROOT),
