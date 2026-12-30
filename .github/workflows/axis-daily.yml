@@ -115,11 +115,13 @@ jobs:
           TASK: ${{ matrix.task }}
           CONSTRAINTS: ${{ matrix.constraints }}
         run: |
-          copilot -p "$TASK Unmet objectives: ${UNMET:-none}. Follow AGENTS.md. Open autofix pull requests are listed in $OPEN_PRS: skip findings or files they already address, pick the next candidate, or stop if none is left. $CONSTRAINTS Change production code only (plus a test if needed), never skill, log or lock files. Before committing, run change-feedback for maintainability and architecture and fix any new finding. Run each of its scripts as a plain 'python3 <literal path> ...' command, without variables, substitution, pipes or multi-line scripts (only python3 commands are allowed), and pass the directory printed by ensure_sigridci.py literally. If it still cannot run, commit anyway and say so in the commit message. Commit locally on the current branch; do not push, open a pull request or touch .github/. The commit message becomes the pull request title and description, so write it for a reviewer who has not seen the Sigrid finding. Subject: what was improved and where, in plain words, without ids or hashes (for example 'Split userEventTriggered in OriginResponseReceiver into one handler per event'). Body, three short paragraphs: the problem and why it matters; what you changed (classes, methods, packages or versions); why behaviour stays the same or what was verified (change-feedback verdict, compile result, or that it could not run). A finding id may appear once at the end as a reference. No trailers. Never retry a failed tool call with different arguments." \
+          copilot -p "$TASK Unmet objectives: ${UNMET:-none}. Follow AGENTS.md. Open autofix pull requests are listed in $OPEN_PRS: skip findings or files they already address, pick the next candidate, or stop if none is left. $CONSTRAINTS Change production code only (plus a test if needed), never skill, log or lock files. Stage with 'git add' (use 'git add -u' for deleted or renamed files) and commit in a separate call; do not use git rm, git mv or mv. Before committing, run change-feedback for maintainability and architecture and fix any new finding. Run each of its scripts as a plain 'python3 <literal path> ...' command, without variables, substitution, pipes or multi-line scripts (only python3 commands are allowed), and pass the directory printed by ensure_sigridci.py literally. If it still cannot run, commit anyway and say so in the commit message. Commit locally on the current branch; do not push, open a pull request or touch .github/. The commit message becomes the pull request title and description, so write it for a reviewer who has not seen the Sigrid finding. Subject: what was improved and where, in plain words, without ids or hashes (for example 'Split userEventTriggered in OriginResponseReceiver into one handler per event'). Body, three short paragraphs: the problem and why it matters; what you changed (classes, methods, packages or versions); why behaviour stays the same or what was verified (change-feedback verdict, compile result, or that it could not run). A finding id may appear once at the end as a reference. No trailers. Never retry a failed tool call with different arguments." \
             --add-dir "$RUNNER_TEMP" \
             --allow-tool 'write' \
             --allow-tool 'read' \
             --allow-tool 'shell(git add:*)' \
+            --allow-tool 'shell(git rm:*)' \
+            --allow-tool 'shell(git mv:*)' \
             --allow-tool 'shell(git commit:*)' \
             --allow-tool 'shell(git diff:*)' \
             --allow-tool 'shell(git status:*)' \
@@ -145,6 +147,12 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           if [ "$(git rev-list --count "origin/${{ github.event.repository.default_branch }}..HEAD")" = 0 ]; then
+            # Uncommitted changes mean the agent finished its work but could not commit it: fail instead of dropping it silently.
+            if [ -n "$(git status --porcelain)" ]; then
+              echo "::error::The agent left uncommitted changes and made no commit."
+              git status --short
+              exit 1
+            fi
             echo "No commits, nothing to open."
             exit 0
           fi
