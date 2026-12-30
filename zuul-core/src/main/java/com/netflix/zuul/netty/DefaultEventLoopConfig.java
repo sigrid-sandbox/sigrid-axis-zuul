@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.netflix.zuul.netty.server;
+package com.netflix.zuul.netty;
 
 import com.netflix.config.DynamicIntProperty;
+import com.netflix.zuul.netty.server.EventLoopConfig;
 import jakarta.inject.Singleton;
 
 /**

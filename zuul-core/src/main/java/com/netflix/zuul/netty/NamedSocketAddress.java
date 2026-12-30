@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.netty.server;
+package com.netflix.zuul.netty;
 
 import java.net.SocketAddress;
 import java.util.Objects;
