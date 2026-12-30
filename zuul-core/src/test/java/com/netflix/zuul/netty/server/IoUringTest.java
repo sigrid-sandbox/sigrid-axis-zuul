@@ -26,6 +26,7 @@ import com.netflix.netty.common.metrics.EventLoopGroupMetrics;
 import com.netflix.netty.common.status.ServerStatusManager;
 import com.netflix.spectator.api.NoopRegistry;
 import com.netflix.spectator.api.Spectator;
+import com.netflix.zuul.netty.NamedSocketAddress;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.group.DefaultChannelGroup;

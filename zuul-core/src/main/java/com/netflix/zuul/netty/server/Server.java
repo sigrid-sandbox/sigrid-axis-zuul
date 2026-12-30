@@ -29,6 +29,8 @@ import com.netflix.spectator.api.patterns.PolledMeter;
 import com.netflix.netty.common.attrs.Attrs;
 import com.netflix.zuul.monitoring.ConnCounter;
 import com.netflix.zuul.monitoring.ConnTimer;
+import com.netflix.zuul.netty.DefaultEventLoopConfig;
+import com.netflix.zuul.netty.NamedSocketAddress;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufAllocatorMetric;
