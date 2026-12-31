@@ -62,46 +62,62 @@ public class ZuulResponseFilter extends HttpOutboundSyncFilter {
 
     @Override
     public HttpResponseMessage apply(HttpResponseMessage response) {
-        SessionContext context = response.getContext();
-
-        if (SEND_RESPONSE_HEADERS.get()) {
-            Headers headers = response.getHeaders();
-
-            StatusCategory statusCategory = StatusCategoryUtils.getStatusCategory(response);
-            if (statusCategory != null) {
-                headers.set(X_ZUUL_STATUS, statusCategory.name());
-            }
-
-            RequestAttempts attempts = RequestAttempts.getFromSessionContext(response.getContext());
-            String headerStr = "";
-            if (attempts != null) {
-                headerStr = attempts.toString();
-            }
-            headers.set(X_ZUUL_PROXY_ATTEMPTS, headerStr);
-
-            headers.set(X_ZUUL, "zuul");
-            headers.set(
-                    X_ZUUL_INSTANCE,
-                    System.getenv("EC2_INSTANCE_ID") != null ? System.getenv("EC2_INSTANCE_ID") : "unknown");
-            headers.set(CONNECTION, KEEP_ALIVE);
-            headers.set(X_ORIGINATING_URL, response.getInboundRequest().reconstructURI());
-
-            if (response.getStatus() >= 400 && context.getError() != null) {
-                Throwable error = context.getError();
-                headers.set(
-                        X_ZUUL_ERROR_CAUSE,
-                        error instanceof ZuulException zuulException ? zuulException.getErrorCause() : "UNKNOWN_CAUSE");
-            }
-
-            if (response.getStatus() >= 500) {
-                logger.info("Passport: {}", context.get(CommonContextKeys.PASSPORT));
-            }
-
-            if (logger.isDebugEnabled()) {
-                logger.debug("Filter execution summary :: {}", context.getFilterExecutionSummary());
-            }
+        if (!SEND_RESPONSE_HEADERS.get()) {
+            return response;
         }
 
+        Headers headers = response.getHeaders();
+
+        setStatusHeader(response, headers);
+        setProxyAttemptHeader(response, headers);
+        setStandardResponseHeaders(response, headers);
+        setErrorCauseHeader(response, headers);
+        logResponseDetails(response);
+
         return response;
+    }
+
+    private static void setStatusHeader(HttpResponseMessage response, Headers headers) {
+        StatusCategory statusCategory = StatusCategoryUtils.getStatusCategory(response);
+        if (statusCategory != null) {
+            headers.set(X_ZUUL_STATUS, statusCategory.name());
+        }
+    }
+
+    private static void setProxyAttemptHeader(HttpResponseMessage response, Headers headers) {
+        RequestAttempts attempts = RequestAttempts.getFromSessionContext(response.getContext());
+        headers.set(X_ZUUL_PROXY_ATTEMPTS, attempts != null ? attempts.toString() : "");
+    }
+
+    private static void setStandardResponseHeaders(HttpResponseMessage response, Headers headers) {
+        headers.set(X_ZUUL, "zuul");
+        headers.set(X_ZUUL_INSTANCE, getInstanceId());
+        headers.set(CONNECTION, KEEP_ALIVE);
+        headers.set(X_ORIGINATING_URL, response.getInboundRequest().reconstructURI());
+    }
+
+    private static String getInstanceId() {
+        String instanceId = System.getenv("EC2_INSTANCE_ID");
+        return instanceId != null ? instanceId : "unknown";
+    }
+
+    private static void setErrorCauseHeader(HttpResponseMessage response, Headers headers) {
+        SessionContext context = response.getContext();
+        if (response.getStatus() >= 400 && context.getError() != null) {
+            Throwable error = context.getError();
+            headers.set(
+                    X_ZUUL_ERROR_CAUSE,
+                    error instanceof ZuulException zuulException ? zuulException.getErrorCause() : "UNKNOWN_CAUSE");
+        }
+    }
+
+    private static void logResponseDetails(HttpResponseMessage response) {
+        SessionContext context = response.getContext();
+        if (response.getStatus() >= 500) {
+            logger.info("Passport: {}", context.get(CommonContextKeys.PASSPORT));
+        }
+        if (logger.isDebugEnabled()) {
+            logger.debug("Filter execution summary :: {}", context.getFilterExecutionSummary());
+        }
     }
 }
