@@ -14,7 +14,7 @@
  *      limitations under the License.
  */
 
-package com.netflix.zuul.netty.filter;
+package com.netflix.zuul.filters.http;
 
 import com.netflix.zuul.Filter;
 import com.netflix.zuul.context.SessionContext;
