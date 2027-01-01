@@ -61,44 +61,42 @@ public class HttpQueryParams implements Cloneable {
         }
 
         StringTokenizer st = new StringTokenizer(queryString, "&");
-        int i;
         while (st.hasMoreTokens()) {
-            String s = st.nextToken();
-            i = s.indexOf("=");
-            // key-value query param
-            if (i > 0) {
-                String name = s.substring(0, i);
-                String value = s.substring(i + 1);
-
-                try {
-                    name = URLDecoder.decode(name, StandardCharsets.UTF_8);
-                    value = URLDecoder.decode(value, StandardCharsets.UTF_8);
-                } catch (Exception e) {
-                    // do nothing
-                }
-
-                queryParams.add(name, value);
-
-                // respect trailing equals for key-only params
-                if (s.endsWith("=") && value.isEmpty()) {
-                    queryParams.setTrailingEquals(name, true);
-                }
-            }
-            // key only
-            else if (!s.isEmpty()) {
-                String name = s;
-
-                try {
-                    name = URLDecoder.decode(name, StandardCharsets.UTF_8);
-                } catch (Exception e) {
-                    // do nothing
-                }
-
-                queryParams.add(name, "");
-            }
+            addQueryParamToken(queryParams, st.nextToken());
         }
 
         return queryParams;
+    }
+
+    private static void addQueryParamToken(HttpQueryParams queryParams, String token) {
+        if (token.indexOf('=') > 0) {
+            addQueryParamNameAndValue(queryParams, token);
+            return;
+        }
+
+        if (!token.isEmpty()) {
+            queryParams.add(decodeQueryComponent(token), "");
+        }
+    }
+
+    private static void addQueryParamNameAndValue(HttpQueryParams queryParams, String token) {
+        int separatorIndex = token.indexOf('=');
+        String name = decodeQueryComponent(token.substring(0, separatorIndex));
+        String value = decodeQueryComponent(token.substring(separatorIndex + 1));
+        queryParams.add(name, value);
+
+        // respect trailing equals for key-only params
+        if (token.endsWith("=") && value.isEmpty()) {
+            queryParams.setTrailingEquals(name, true);
+        }
+    }
+
+    private static String decodeQueryComponent(String value) {
+        try {
+            return URLDecoder.decode(value, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return value;
+        }
     }
 
     /**
